@@ -63,14 +63,14 @@ function renderReview(
   const { file, parsed, sha256, fingerprint } = prepared;
   target.innerHTML = `
     <p class="eyebrow">ПРОВЕРКА ПЕРЕД СОХРАНЕНИЕМ</p><h1>Проверь распознанные данные</h1>
-    <section class="settings-card review-file"><strong>${escapeHtml(file.name)}</strong><span>Уверенность OCR: ${Math.round(parsed.confidence)}%</span><p class="dialog-hint">Поля, которые OCR не распознал, оставлены пустыми. Заполни их вручную; если значения нет, явно укажи 0.</p></section>
+    <section class="settings-card review-file"><strong>${escapeHtml(file.name)}</strong><span>Уверенность OCR: ${Math.round(parsed.confidence)}%</span><p class="dialog-hint">${parsed.confidence < 65 ? "Низкая уверенность распознавания: внимательно проверь все выделенные поля." : "Поля, которые OCR не распознал, оставлены пустыми. Заполни их вручную; если значения нет, явно укажи 0."}</p></section>
     <form id="ocr-review-form" class="settings-form">
-      <label>Дата отчёта<input name="date" type="date" value="${parsed.date ?? ""}" required></label>
-      <label>Начисленный доход после удержаний, BYN<input name="income" inputmode="decimal" value="${amountInput(parsed.accruedIncomeMinor)}" placeholder="Например, 74,06" required></label>
-      <label>Наличными, BYN<input name="cash" inputmode="decimal" value="${amountInput(parsed.cashMinor)}" placeholder="Если нет — 0" required></label>
-      <label>Картой, BYN<input name="card" inputmode="decimal" value="${amountInput(parsed.cardMinor)}" placeholder="Если нет — 0" required></label>
-      <label>Комиссия сервиса, BYN<input name="serviceCommission" inputmode="decimal" value="${amountInput(parsed.serviceCommissionMinor)}" placeholder="Если нет — 0" required></label>
-      <label>Комиссия парка, BYN<input name="parkCommission" inputmode="decimal" value="${amountInput(parsed.parkCommissionMinor)}" placeholder="Если нет — 0" required></label>
+      <label class="review-field ${parsed.date===null||parsed.confidence<65?"needs-check":""}">Дата отчёта<input name="date" type="date" value="${parsed.date ?? ""}" required></label>
+      <label class="review-field ${parsed.accruedIncomeMinor===null||parsed.confidence<65?"needs-check":""}">Начисленный доход после удержаний, BYN<input name="income" inputmode="decimal" value="${amountInput(parsed.accruedIncomeMinor)}" placeholder="Например, 74,06" required></label>
+      <label class="review-field ${parsed.cashMinor===null||parsed.confidence<65?"needs-check":""}">Наличными, BYN<input name="cash" inputmode="decimal" value="${amountInput(parsed.cashMinor)}" placeholder="Если нет — 0" required></label>
+      <label class="review-field ${parsed.cardMinor===null||parsed.confidence<65?"needs-check":""}">Картой, BYN<input name="card" inputmode="decimal" value="${amountInput(parsed.cardMinor)}" placeholder="Если нет — 0" required></label>
+      <label class="review-field ${parsed.serviceCommissionMinor===null||parsed.confidence<65?"needs-check":""}">Комиссия сервиса, BYN<input name="serviceCommission" inputmode="decimal" value="${amountInput(parsed.serviceCommissionMinor)}" placeholder="Если нет — 0" required></label>
+      <label class="review-field ${parsed.parkCommissionMinor===null||parsed.confidence<65?"needs-check":""}">Комиссия парка, BYN<input name="parkCommission" inputmode="decimal" value="${amountInput(parsed.parkCommissionMinor)}" placeholder="Если нет — 0" required></label>
       <label>НДС, BYN — если указан<input name="vat" inputmode="decimal" value="${amountInput(parsed.vatMinor)}" placeholder="Необязательно"></label>
       <label>Комментарий<input name="comment" maxlength="160" placeholder="Необязательно"></label>
       <details class="ocr-raw"><summary>Показать исходный текст OCR</summary><textarea readonly rows="8"></textarea></details>
