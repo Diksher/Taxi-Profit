@@ -116,7 +116,9 @@ export async function saveRentRule(rule: RentRule): Promise<void> {
   if (!Number.isSafeInteger(rule.percentBps) || rule.percentBps < 0) {
     throw new Error("Процент аренды должен быть неотрицательным");
   }
-  await putRecord("rentRules", rule);
+  const existing = await getAll<RentRule>("rentRules");
+  const sameDate = existing.find((item) => item.effectiveFrom === rule.effectiveFrom);
+  await putRecord("rentRules", sameDate ? { ...rule, id: sameDate.id } : rule);
 }
 
 export async function getAppSettings(): Promise<AppSettingsRecord | undefined> {
