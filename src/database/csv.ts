@@ -3,7 +3,7 @@ import type { DailyIncome, Expense, Mileage, Payout } from "../core/finance";
 
 function csvCell(value: string | number): string {
   const text = String(value);
-  return /[;"\\n\\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  return /[;"\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
 function money(minor: number): string {
@@ -35,7 +35,7 @@ export async function downloadCsvReport(from: string, to: string): Promise<void>
     rows.push(["Выплата", item.date, money(item.amountMinor), item.method, item.comment ?? ""]);
   }
 
-  const csv = "\\uFEFF" + rows.map((row) => row.map(csvCell).join(";")).join("\\r\\n");
+  const csv = "\uFEFF" + rows.map((row) => row.map(csvCell).join(";")).join("\r\n");
   const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
   const anchor = document.createElement("a");
   anchor.href = url;
