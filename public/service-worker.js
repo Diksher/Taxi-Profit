@@ -1,8 +1,22 @@
 const CACHE_NAME = "taxi-profit-shell-v1";
-const APP_SHELL = ["/", "/index.html", "/manifest.webmanifest"];
+const APP_SHELL = [
+  "/", "/index.html", "/manifest.webmanifest", "/icon.svg",
+  "/tesseract/worker.min.js", "/tesseract/core-assets.json",
+  "/tessdata/rus.traineddata.gz"
+];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)));
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    await cache.addAll(APP_SHELL);
+    const response = await cache.match("/tesseract/core-assets.json");
+    if (response) {
+      const assets = await response.json();
+      if (Array.isArray(assets) && assets.every((item) => typeof item === "string" && item.startsWith("/tesseract/core/"))) {
+        await cache.addAll(assets);
+      }
+    }
+  })());
   self.skipWaiting();
 });
 
