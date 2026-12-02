@@ -44,12 +44,16 @@ function moneyFor(rawText:string,label:RegExp):number|null {
   return amount?parseAmount(amount[1]):null;
 }
 export function parseYandexReport(rawText:string,confidence:number):ParsedYandexReport {
+  const cashMinor=moneyFor(rawText,/наличн(?:ыми|ые|ым)?/i);
+  const cardMinor=moneyFor(rawText,/(?:картой|по\\s+карте|безнал(?:ичн\\w*)?)/i);
+  const serviceCommissionMinor=moneyFor(rawText,/комисси[яи]\\s+сервиса/i);
+  const parkCommissionMinor=moneyFor(rawText,/комисси[яи]\\s+(?:партн[её]ра|парка)|комисси[яи]\\s+парт/i);
+  const calculatedIncome = cashMinor!==null && cardMinor!==null && serviceCommissionMinor!==null && parkCommissionMinor!==null
+    ? cashMinor + cardMinor - serviceCommissionMinor - parkCommissionMinor
+    : null;
   return {
-    date:parseDate(rawText), accruedIncomeMinor:null,
-    cashMinor:moneyFor(rawText,/наличн(?:ыми|ые|ым)?/i),
-    cardMinor:moneyFor(rawText,/(?:картой|по\s+карте|безнал(?:ичн\w*)?)/i),
-    serviceCommissionMinor:moneyFor(rawText,/комисси[яи]\s+сервиса/i),
-    parkCommissionMinor:moneyFor(rawText,/комисси[яи]\s+(?:партн[её]ра|парка)|комисси[яи]\s+парт/i),
+    date:parseDate(rawText), accruedIncomeMinor: calculatedIncome!==null && calculatedIncome>=0 ? calculatedIncome : null,
+    cashMinor, cardMinor, serviceCommissionMinor, parkCommissionMinor,
     vatMinor:null, confidence, rawText,
   };
 }
