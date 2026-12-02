@@ -1,5 +1,5 @@
 import "./styles.css";
-import { formatBYN, type DateKey, type DailyIncome, type Expense, type Mileage, type Payout } from "./core/finance";
+import { formatBYN, type DateKey, type DailyIncome, type Payout } from "./core/finance";
 import { addExpense, addManualIncome, addPayout, getAppSettings, getExpenseCategories, getExpenseRecords, getFinanceSummary, getIncomeRecords, getMileageRecords, getPayoutRecords, getRentRules, localDateKey, saveAppSettings, saveDailyMileage, saveRentRule, getCardBalance, saveInitialCardBalance, addCardWithdrawal, getLastImportedReportDate, resetAllData, updateExpenseRecord, deleteExpenseRecord, updateIncomeRecord, deleteIncomeRecord, updateMileageRecord, deleteMileageRecord, updatePayoutRecord, deletePayoutRecord } from "./app/data";
 import { downloadBackup, restoreBackupFile } from "./database/backup";
 import { downloadCsvReport } from "./database/csv";
