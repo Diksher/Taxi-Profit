@@ -1,5 +1,9 @@
 import {
   getAll,
+  deleteRecord,
+  updateIncomeAndImport,
+  deleteIncomeAndImport,
+  saveMileageEdit,
   resetAllData as resetDatabaseAllData,
   getById,
   putRecord,
@@ -61,6 +65,15 @@ export async function addExpense(input: Omit<Expense, "id">): Promise<Expense> {
   return record;
 }
 
+export async function updateExpenseRecord(record: Expense): Promise<void> {
+  if (!Number.isSafeInteger(record.amountMinor) || record.amountMinor <= 0) throw new Error("Сумма расхода должна быть больше нуля");
+  await putRecord("expenses", record);
+}
+
+export async function deleteExpenseRecord(id: string): Promise<void> {
+  await deleteRecord("expenses", id);
+}
+
 export async function addManualIncome(input: Omit<DailyIncome, "id" | "source" | "confirmed">): Promise<DailyIncome> {
   if (!Number.isSafeInteger(input.accruedIncomeMinor) || input.accruedIncomeMinor < 0) {
     throw new Error("Доход должен быть неотрицательной суммой");
@@ -75,6 +88,27 @@ export async function addManualIncome(input: Omit<DailyIncome, "id" | "source" |
   return record;
 }
 
+export async function updateIncomeRecord(record: DailyIncome, previousDate: string): Promise<void> {
+  if (!Number.isSafeInteger(record.accruedIncomeMinor) || record.accruedIncomeMinor < 0) throw new Error("Доход должен быть неотрицательной суммой");
+  for (const [label, amount] of [["Наличные", record.cashMinor], ["Карта", record.cardMinor], ["Комиссия сервиса", record.serviceCommissionMinor], ["Комиссия парка", record.parkCommissionMinor]] as const) {
+    if (!Number.isSafeInteger(amount) || amount < 0) throw new Error(label + ": укажи неотрицательную сумму");
+  }
+  await updateIncomeAndImport(record, previousDate);
+}
+
+export async function deleteIncomeRecord(id: string): Promise<void> {
+  await deleteIncomeAndImport(id);
+}
+
+export async function updatePayoutRecord(record: Payout): Promise<void> {
+  if (!Number.isSafeInteger(record.amountMinor) || record.amountMinor <= 0) throw new Error("Сумма выплаты должна быть больше нуля");
+  await putRecord("payouts", record);
+}
+
+export async function deletePayoutRecord(id: string): Promise<void> {
+  await deleteRecord("payouts", id);
+}
+
 export async function addPayout(input: Omit<Payout, "id">): Promise<Payout> {
   if (!Number.isSafeInteger(input.amountMinor) || input.amountMinor <= 0) {
     throw new Error("Сумма выплаты должна быть больше нуля");
@@ -86,6 +120,14 @@ export async function addPayout(input: Omit<Payout, "id">): Promise<Payout> {
 
 export async function saveDailyMileage(date: string, kilometers: number): Promise<void> {
   await saveMileage({ date: date as Mileage["date"], kilometers });
+}
+
+export async function updateMileageRecord(record: Mileage, previousDate: string): Promise<void> {
+  await saveMileageEdit(record, previousDate);
+}
+
+export async function deleteMileageRecord(date: string): Promise<void> {
+  await deleteRecord("mileage", date);
 }
 
 export async function getExpenseCategories(): Promise<CategoryRecord[]> {
