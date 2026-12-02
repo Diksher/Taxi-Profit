@@ -84,6 +84,7 @@ async function renderDashboard(): Promise<void> {
       </section>
       <section class="profit-card"><span class="muted">Прибыль за ${dateLabel}</span><strong class="profit-value">${formatBYN(summary.profitMinor)}</strong><span class="muted">После аренды и всех расходов за выбранный день</span></section>
       ${hasReport ? "" : '<p class="notice no-report">За эту дату отчёт ещё не добавлен. Если ты не работал, это нормально — выбери другой день.</p>'}
+      ${hasReport && summary.kilometers <= 0 ? '<p class="notice">За этот рабочий день ещё не внесён обязательный пробег. Добавь его, чтобы рассчитать прибыль за 1 км.</p>' : ""}
       <div class="section-heading"><h2>Быстрые действия</h2></div>
       <div class="action-grid">
         <button data-action="import"><b>＋</b><span>Скриншот</span></button><button data-action="expense"><b>−</b><span>Расход</span></button>
