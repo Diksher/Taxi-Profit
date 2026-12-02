@@ -181,8 +181,17 @@ export async function saveMileage(record: Mileage): Promise<void> {
 }
 
 export async function getSnapshot(): Promise<DatabaseSnapshot> {
-  const entries = await Promise.all(STORE_NAMES.map((name) => getAll<DatabaseSnapshot[typeof name][number]>(name)));
-  return Object.fromEntries(STORE_NAMES.map((name, index) => [name, entries[index]])) as DatabaseSnapshot;
+  const [incomes, expenses, mileage, payouts, rentRules, imports, settings, categories] = await Promise.all([
+    getAll<DailyIncome>("incomes"),
+    getAll<Expense>("expenses"),
+    getAll<Mileage>("mileage"),
+    getAll<Payout>("payouts"),
+    getAll<RentRule>("rentRules"),
+    getAll<ImportRecord>("imports"),
+    getAll<AppSettingsRecord>("settings"),
+    getAll<CategoryRecord>("categories"),
+  ]);
+  return { incomes, expenses, mileage, payouts, rentRules, imports, settings, categories };
 }
 
 export async function replaceSnapshot(snapshot: DatabaseSnapshot): Promise<void> {
