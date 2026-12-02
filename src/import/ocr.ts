@@ -12,15 +12,16 @@ export interface OcrResult {
 
 type TesseractWorker = Awaited<ReturnType<typeof createWorker>>;
 let workerPromise: Promise<TesseractWorker> | undefined;
+let progressHandler: ((progress: OcrProgress) => void) | undefined;
 
-async function getWorker(onProgress?: (progress: OcrProgress) => void): Promise<TesseractWorker> {
+async function getWorker(): Promise<TesseractWorker> {
   if (!workerPromise) {
     workerPromise = createWorker("rus", undefined, {
       workerPath: "/tesseract/worker.min.js",
       corePath: "/tesseract/core",
       langPath: "/tessdata",
       gzip: true,
-      logger: (message) => onProgress?.({
+      logger: (message) => progressHandler?.({
         status: message.status,
         progress: typeof message.progress === "number" ? message.progress : 0,
       }),
@@ -36,12 +37,17 @@ export async function recognizeRussianText(
   image: Blob,
   onProgress?: (progress: OcrProgress) => void,
 ): Promise<OcrResult> {
-  const worker = await getWorker(onProgress);
-  const result = await worker.recognize(image);
-  return {
-    text: result.data.text,
-    confidence: result.data.confidence,
-  };
+  progressHandler = onProgress;
+  try {
+    const worker = await getWorker();
+    const result = await worker.recognize(image);
+    return {
+      text: result.data.text,
+      confidence: result.data.confidence,
+    };
+  } finally {
+    progressHandler = undefined;
+  }
 }
 
 export async function stopOcrWorker(): Promise<void> {
