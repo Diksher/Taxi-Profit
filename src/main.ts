@@ -3,6 +3,7 @@ import { formatBYN, type DateKey } from "./core/finance";
 import { addExpense, addManualIncome, addPayout, getAppSettings, getExpenseCategories, getExpenseRecords, getFinanceSummary, getIncomeRecords, getMileageRecords, getRentRules, localDateKey, saveAppSettings, saveDailyMileage, saveRentRule } from "./app/data";
 import { downloadBackup, restoreBackupFile } from "./database/backup";
 import { downloadCsvReport } from "./database/csv";
+import { mountImportScreen } from "./import/controller";
 
 const today = localDateKey() as DateKey;
 const sections = [
@@ -242,12 +243,7 @@ async function renderSettingsScreen(): Promise<void> {
 }
 function renderImportScreen(): void {
   const target = app!.querySelector<HTMLElement>("#screen-content");
-  if (!target) return;
-  target.innerHTML = `
-    <p class="eyebrow">ЯНДЕКС ПРО</p><h1>Импорт отчёта</h1>
-    <section class="settings-card"><h2>Загрузка скриншотов</h2><p>На следующем этапе подключим локальное распознавание текста. Скриншот будет обработан на устройстве, а данные попадут в историю только после твоего подтверждения.</p><p class="dialog-hint">Поддерживаемые форматы: JPG, JPEG, PNG, WEBP. Один дневной отчёт на дату.</p><label class="file-button">Выбрать скриншот<input type="file" accept="image/jpeg,image/png,image/webp" disabled></label></section>
-    <section class="settings-card"><h2>История импортов</h2><p>Пока импортов нет.</p></section>
-  `;
+  if (target) void mountImportScreen(target);
 }
 
 function moneyToMinor(value: string): number {
