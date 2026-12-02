@@ -1,6 +1,6 @@
 import "./styles.css";
 import { formatBYN, type DateKey } from "./core/finance";
-import { addExpense, addManualIncome, addPayout, getAppSettings, getExpenseCategories, getExpenseRecords, getFinanceSummary, getIncomeRecords, getMileageRecords, getRentRules, localDateKey, saveAppSettings, saveDailyMileage, saveRentRule, getCardBalance, saveInitialCardBalance, addCardWithdrawal, getLastImportedReportDate } from "./app/data";
+import { addExpense, addManualIncome, addPayout, getAppSettings, getExpenseCategories, getExpenseRecords, getFinanceSummary, getIncomeRecords, getMileageRecords, getRentRules, localDateKey, saveAppSettings, saveDailyMileage, saveRentRule, getCardBalance, saveInitialCardBalance, addCardWithdrawal, getLastImportedReportDate, resetAllData } from "./app/data";
 import { downloadBackup, restoreBackupFile } from "./database/backup";
 import { downloadCsvReport } from "./database/csv";
 import { mountImportScreen } from "./import/controller";
@@ -10,7 +10,6 @@ let selectedDashboardDate: DateKey = today;
 let dashboardDateInitialized = false;
 const sections = [
   { id: "home", label: "Главная", icon: "⌂" },
-  { id: "import", label: "Импорт", icon: "▧" },
   { id: "expenses", label: "Расходы", icon: "↗" },
   { id: "stats", label: "Статистика", icon: "▥" },
   { id: "settings", label: "Настройки", icon: "⚙" },
@@ -239,8 +238,19 @@ async function renderSettingsScreen(): Promise<void> {
       <div class="record-list">${cardBalance.withdrawals.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(item=>'<article class="record-row"><div><strong>'+item.comment+'</strong><small>'+item.date+'</small></div><b>−'+formatBYN(item.amountMinor)+'</b></article>').join("") || '<p class="empty-line">Ручных списаний пока нет.</p>'}</div>
     </section>
     <section class="settings-card"><h2>Резервная копия</h2><p>Сохраняйте копию всех доходов, расходов, пробега, выплат, категорий и правил аренды в файл JSON.</p><button class="primary-button" data-backup="export">Скачать резервную копию</button><label class="file-button">Восстановить из JSON<input type="file" accept="application/json,.json" data-backup="restore" hidden></label><p class="dialog-hint">Восстановление заменит текущие данные. Перед ним рекомендуется скачать свежую копию.</p></section>
+    <section class="settings-card"><h2>Очистка данных</h2><p>Удалить все внесённые доходы, расходы, пробег, отчёты, выплаты, списания с карты, начальный баланс и правила аренды. Это действие нельзя отменить.</p><button class="secondary-button" type="button" data-clear-data>Очистить все данные</button></section>
     <section class="settings-card"><h2>Регион и валюта</h2><p>Беларусь · BYN</p><p class="dialog-hint">Данные хранятся локально на этом устройстве.</p></section>
   `;
+  target.querySelector<HTMLButtonElement>("[data-clear-data]")?.addEventListener("click",()=>{
+    if(!window.confirm("Удалить ВСЕ внесённые данные Taxi Profit? Это очистит доходы, расходы, пробег, скриншоты, баланс карты и настройки учёта.")) return;
+    if(!window.confirm("Последнее подтверждение: данные будут удалены без возможности восстановления. Продолжить?")) return;
+    void resetAllData().then(()=>{
+      selectedDashboardDate=localDateKey() as DateKey;
+      dashboardDateInitialized=true;
+      window.alert("Все внесённые данные очищены.");
+      void renderSettingsScreen();
+    }).catch(error=>window.alert(error instanceof Error?error.message:"Не удалось очистить данные"));
+  });
   target.querySelector<HTMLFormElement>("#card-balance-form")?.addEventListener("submit",event=>{
     event.preventDefault();
     const data=new FormData(event.currentTarget as HTMLFormElement);
