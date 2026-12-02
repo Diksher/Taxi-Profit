@@ -218,7 +218,7 @@ async function renderSettingsScreen(): Promise<void> {
       const percent=String(data.get("percent")??"0").trim().replace(",",".");
       const amountMinor=amount ? moneyToMinor(amount) : 0;
       const percentBps=percent ? Math.round(Number(percent)*100) : 0;
-      if(!Number.isFinite(percentBps)||percentBps<0) throw new Error("Введите корректный процент аренды");
+      if(!Number.isFinite(percentBps)||percentBps<0||percentBps>10000) throw new Error("Процент аренды должен быть от 0 до 100");
       void saveRentRule({id:crypto.randomUUID(),effectiveFrom:String(data.get("effectiveFrom")) as DateKey,mode:rentMode,amountMinor,percentBps})
         .then(()=>{window.alert("Новое правило аренды сохранено.");void renderSettingsScreen();})
         .catch(error=>window.alert(error instanceof Error?error.message:"Не удалось сохранить аренду"));
