@@ -17,6 +17,8 @@ export interface ImportRecord {
 
 export interface AppSettingsRecord {
   key: "main";
+  initialCardBalanceMinor?: number;
+  cardBalanceStartDate?: string;
   currency: "BYN";
   region: string;
   parkCommissionMode: "included_in_report" | "fixed" | "percent" | "percent_plus_fixed";
@@ -31,7 +33,15 @@ export interface CategoryRecord {
   archived?: boolean;
 }
 
-export interface CardOperationRecord {\n  id: string;\n  date: string;\n  amountMinor: number;\n  kind: "withdrawal";\n  comment: string;\n}\n\nexport interface DatabaseSnapshot {
+export interface CardOperationRecord {
+  id: string;
+  date: string;
+  amountMinor: number;
+  kind: "withdrawal";
+  comment: string;
+}
+
+export interface DatabaseSnapshot {
   incomes: DailyIncome[];
   expenses: Expense[];
   mileage: Mileage[];
@@ -40,13 +50,14 @@ export interface CardOperationRecord {\n  id: string;\n  date: string;\n  amount
   imports: ImportRecord[];
   settings: AppSettingsRecord[];
   categories: CategoryRecord[];
+  cardOperations: CardOperationRecord[];
 }
 
 type StoreName = keyof DatabaseSnapshot;
 
 const STORE_NAMES: StoreName[] = [
   "incomes", "expenses", "mileage", "payouts",
-  "rentRules", "imports", "settings", "categories",
+  "rentRules", "imports", "settings", "categories", "cardOperations",
 ];
 
 function requestResult<T>(request: IDBRequest<T>): Promise<T> {
@@ -115,7 +126,11 @@ export function openDatabase(): Promise<IDBDatabase> {
           parkCommissionPercentBps: 0,
         } satisfies AppSettingsRecord);
       }
-      if (!db.objectStoreNames.contains("cardOperations")) {\n        const store = db.createObjectStore("cardOperations", { keyPath: "id" });\n        store.createIndex("date", "date");\n      }\n      if (!db.objectStoreNames.contains("categories")) {
+      if (!db.objectStoreNames.contains("cardOperations")) {
+        const store = db.createObjectStore("cardOperations", { keyPath: "id" });
+        store.createIndex("date", "date");
+      }
+      if (!db.objectStoreNames.contains("categories")) {
         const store = db.createObjectStore("categories", { keyPath: "id" });
         const defaults: CategoryRecord[] = [
           { id: "rent", name: "Аренда автомобиля", isDefault: true },
@@ -250,8 +265,9 @@ export async function getSnapshot(): Promise<DatabaseSnapshot> {
     getAll<ImportRecord>("imports"),
     getAll<AppSettingsRecord>("settings"),
     getAll<CategoryRecord>("categories"),
+    getAll<CardOperationRecord>("cardOperations"),
   ]);
-  return { incomes, expenses, mileage, payouts, rentRules, imports, settings, categories };
+  return { incomes, expenses, mileage, payouts, rentRules, imports, settings, categories, cardOperations };
 }
 
 export async function replaceSnapshot(snapshot: DatabaseSnapshot): Promise<void> {
