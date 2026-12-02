@@ -191,7 +191,8 @@ async function openQuickEntry(action: string): Promise<void> {
     })();
   });
 }
-\nrenderShell('<p class="muted">Запуск Taxi Profit…</p>');
+
+renderShell('<p class="muted">Запуск Taxi Profit…</p>');
 void renderDashboard();
 
 if ("serviceWorker" in navigator && import.meta.env.PROD) {
