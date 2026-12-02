@@ -58,8 +58,6 @@ async function prepareImport(file: File, target: HTMLElement, index: number, tot
 function renderReview(
   target: HTMLElement,
   prepared: PreparedImport,
-  index: number,
-  total: number,
   onFinished: () => void,
 ): void {
   const { file, parsed, sha256, fingerprint } = prepared;
@@ -173,7 +171,7 @@ async function processBatch(files: File[], target: HTMLElement): Promise<void> {
         await new Promise<void>((resolve) => target.querySelector("[data-next]")?.addEventListener("click", () => resolve(), { once: true }));
         continue;
       }
-      await new Promise<void>((resolve) => renderReview(target, prepared, index, files.length, resolve));
+      await new Promise<void>((resolve) => renderReview(target, prepared, resolve));
       await showHistory(target);
     } catch (error) {
       target.innerHTML = `
