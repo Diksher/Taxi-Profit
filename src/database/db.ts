@@ -108,6 +108,30 @@ export function openDatabase(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains("categories")) {
         db.createObjectStore("categories", { keyPath: "id" });
       }
+
+      const tx = request.transaction;
+      if (tx) {
+        const settingsStore = tx.objectStore("settings");
+        settingsStore.put({
+          key: "main",
+          currency: "BYN",
+          region: "BY",
+          parkCommissionMode: "included_in_report",
+        } satisfies AppSettingsRecord);
+        const categoryStore = tx.objectStore("categories");
+        const defaults: CategoryRecord[] = [
+          { id: "rent", name: "Аренда автомобиля", isDefault: true },
+          { id: "fuel", name: "Топливо", isDefault: true },
+          { id: "wash", name: "Мойка", isDefault: true },
+          { id: "fleet_extra", name: "Доп. платежи таксопарка", isDefault: true },
+          { id: "park_commission", name: "Комиссия таксопарка", isDefault: true },
+          { id: "fines", name: "Штрафы", isDefault: true },
+          { id: "repair", name: "Ремонт", isDefault: true },
+          { id: "parking", name: "Парковка", isDefault: true },
+          { id: "other", name: "Прочие расходы", isDefault: true },
+        ];
+        for (const category of defaults) categoryStore.put(category);
+      }
     };
 
     request.onsuccess = () => {
