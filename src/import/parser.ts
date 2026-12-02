@@ -23,7 +23,8 @@ function parseDate(text: string): DateKey | null {
     const day = Number(numeric[1]);
     const month = Number(numeric[2]);
     const year = Number(numeric[3]);
-    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+    const parsedDate = new Date(Date.UTC(year, month - 1, day));
+    if (parsedDate.getUTCFullYear() === year && parsedDate.getUTCMonth() === month - 1 && parsedDate.getUTCDate() === day) {
       return `${year}-${String(month).padStart(2,"0")}-${String(day).padStart(2,"0")}` as DateKey;
     }
   }
@@ -32,7 +33,8 @@ function parseDate(text: string): DateKey | null {
     const year = Number(russian[3] ?? new Date().getFullYear());
     const month = MONTHS[russian[2]];
     const day = Number(russian[1]);
-    if (day >= 1 && day <= 31) return `${year}-${String(month).padStart(2,"0")}-${String(day).padStart(2,"0")}` as DateKey;
+    const parsedDate = new Date(Date.UTC(year, month - 1, day));
+    if (parsedDate.getUTCFullYear() === year && parsedDate.getUTCMonth() === month - 1 && parsedDate.getUTCDate() === day) return `${year}-${String(month).padStart(2,"0")}-${String(day).padStart(2,"0")}` as DateKey;
   }
   return null;
 }
