@@ -6,7 +6,7 @@ export interface ParsedYandexReport {
 }
 const MONTHS: Record<string, number> = { января:1, февраля:2, марта:3, апреля:4, мая:5, июня:6, июля:7, августа:8, сентября:9, октября:10, ноября:11, декабря:12 };
 const MONTH_PATTERN = Object.keys(MONTHS).join("|");
-const MONEY_PATTERN = "([−–-]?\\s*\\d+(?:[ \\u00a0]\\d{3})*(?:[.,]\\d{1,2})?)";
+const MONEY_PATTERN = "([−–-]?\\s*[0-9Оо]+(?:[ \\u00a0][0-9Оо]{3})*(?:[.,][0-9Оо]{1,2})?)";
 const LABELS = [
   /(?:картой|по\s+карте|безнал(?:ичн\w*)?)/i,
   /наличн(?:ыми|ые|ым)?/i,
@@ -30,7 +30,7 @@ function parseDate(text:string):DateKey|null {
   return numeric ? toDateKey(Number(numeric[3]),Number(numeric[2]),Number(numeric[1])) : null;
 }
 function parseAmount(value:string):number|null {
-  const n=value.replace(/[−–]/g,"-").replace(/[ \\u00a0]/g,"").replace(/[Оо]/g,"0").replace(",",".");
+  const n=value.replace(/[−–]/g,"-").replace(/[ \u00a0]/g,"").replace(/[Оо]/g,"0").replace(",",".");
   const amount=Number(n.replace(/^-/, ""));
   return Number.isFinite(amount)?Math.round(amount*100):null;
 }
