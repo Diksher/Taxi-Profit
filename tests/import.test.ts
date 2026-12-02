@@ -7,7 +7,7 @@ describe("Yandex Pro screenshot parser", () => {
     const parsed = parseYandexReport(text, 91);
     const year = new Date().getFullYear();
     expect(parsed.date).toBe(year + "-11-30");
-    expect(parsed.accruedIncomeMinor).toBeNull();
+    expect(parsed.accruedIncomeMinor).toBe(7406);
     expect(parsed.cashMinor).toBe(9240);
     expect(parsed.cardMinor).toBe(1740);
     expect(parsed.serviceCommissionMinor).toBe(1554);
