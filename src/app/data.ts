@@ -1,0 +1,88 @@
+import {
+  getAll,
+  getById,
+  putRecord,
+  saveMileage,
+  type AppSettingsRecord,
+  type CategoryRecord,
+} from "../database/db";
+import {
+  calculateSummary,
+  type DailyIncome,
+  type Expense,
+  type FinanceSummary,
+  type Mileage,
+  type Payout,
+  type Period,
+  type RentRule,
+} from "../core/finance";
+
+export function localDateKey(date = new Date()): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+export async function getFinanceSummary(period: Period): Promise<FinanceSummary> {
+  const [incomes, expenses, mileage, payouts, rentRules, settings] = await Promise.all([
+    getAll<DailyIncome>("incomes"),
+    getAll<Expense>("expenses"),
+    getAll<Mileage>("mileage"),
+    getAll<Payout>("payouts"),
+    getAll<RentRule>("rentRules"),
+    getById<AppSettingsRecord>("settings", "main"),
+  ]);
+
+  return calculateSummary({
+    period,
+    incomes,
+    expenses,
+    mileage,
+    payouts,
+    settings: {
+      rentRules,
+      parkCommissionMode: settings?.parkCommissionMode ?? "included_in_report",
+    },
+  });
+}
+
+export async function addExpense(input: Omit<Expense, "id">): Promise<Expense> {
+  if (!Number.isSafeInteger(input.amountMinor) || input.amountMinor <= 0) {
+    throw new Error("Сумма расхода должна быть больше нуля");
+  }
+  const record: Expense = { ...input, id: crypto.randomUUID() };
+  await putRecord("expenses", record);
+  return record;
+}
+
+export async function addManualIncome(input: Omit<DailyIncome, "id" | "source" | "confirmed">): Promise<DailyIncome> {
+  if (!Number.isSafeInteger(input.accruedIncomeMinor) || input.accruedIncomeMinor < 0) {
+    throw new Error("Доход должен быть неотрицательной суммой");
+  }
+  const record: DailyIncome = {
+    ...input,
+    id: crypto.randomUUID(),
+    source: "manual",
+    confirmed: true,
+  };
+  await putRecord("incomes", record);
+  return record;
+}
+
+export async function addPayout(input: Omit<Payout, "id">): Promise<Payout> {
+  if (!Number.isSafeInteger(input.amountMinor) || input.amountMinor <= 0) {
+    throw new Error("Сумма выплаты должна быть больше нуля");
+  }
+  const record: Payout = { ...input, id: crypto.randomUUID() };
+  await putRecord("payouts", record);
+  return record;
+}
+
+export async function saveDailyMileage(date: string, kilometers: number): Promise<void> {
+  await saveMileage({ date: date as Mileage["date"], kilometers });
+}
+
+export async function getExpenseCategories(): Promise<CategoryRecord[]> {
+  return getAll<CategoryRecord>("categories");
+}
