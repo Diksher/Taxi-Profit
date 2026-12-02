@@ -1,6 +1,6 @@
 import "./styles.css";
 import { formatBYN, type DateKey } from "./core/finance";
-import { addExpense, addManualIncome, addPayout, getExpenseCategories, getExpenseRecords, getFinanceSummary, getIncomeRecords, getMileageRecords, localDateKey, saveDailyMileage } from "./app/data";
+import { addExpense, addManualIncome, addPayout, getAppSettings, getExpenseCategories, getExpenseRecords, getFinanceSummary, getIncomeRecords, getMileageRecords, getRentRules, localDateKey, saveAppSettings, saveDailyMileage, saveRentRule } from "./app/data";
 import { downloadBackup, restoreBackupFile } from "./database/backup";
 import { downloadCsvReport } from "./database/csv";
 
@@ -163,23 +163,83 @@ async function renderStatsScreen(range: "today" | "week" | "month" = "week"): Pr
   target.querySelector('[data-export="csv"]')?.addEventListener("click",()=>void downloadCsvReport(start,end));
 }
 
-function renderSettingsScreen(): void {
+async function renderSettingsScreen(): Promise<void> {
   const target = app!.querySelector<HTMLElement>("#screen-content");
   if (!target) return;
+  const [settings, rentRules] = await Promise.all([getAppSettings(), getRentRules()]);
+  const mode = settings?.parkCommissionMode ?? "included_in_report";
+  const sortedRules = rentRules.slice().sort((a,b)=>b.effectiveFrom.localeCompare(a.effectiveFrom));
   target.innerHTML = `
-    <p class="eyebrow">ПРИЛОЖЕНИЕ</p><h1>Настройки и данные</h1>
+    <p class="eyebrow">ПРИЛОЖЕНИЕ</p><h1>Настройки</h1>
+    <section class="settings-card"><h2>Аренда автомобиля</h2>
+      <p>Новое правило применяется только с указанной даты. Прошлые периоды не пересчитываются по новому тарифу.</p>
+      <form id="rent-settings-form" class="settings-form">
+        <label>Режим аренды<select name="mode">
+          <option value="weekly">За неделю</option><option value="daily">За день</option><option value="monthly">За месяц</option><option value="percentage">Процент от заработка</option><option value="none">Без аренды</option>
+        </select></label>
+        <label>Сумма, BYN<input name="amount" inputmode="decimal" placeholder="Например, 390,00"></label>
+        <label>Процент от заработка<input name="percent" inputmode="decimal" placeholder="Например, 10"></label>
+        <label>Действует с даты<input name="effectiveFrom" type="date" value="${localDateKey()}" required></label>
+        <button class="primary-button" type="submit">Сохранить новое правило аренды</button>
+      </form>
+      <div class="record-list rent-history">${sortedRules.length ? sortedRules.map(rule=>`
+        <article class="record-row"><div><strong>${({daily:"За день",weekly:"За неделю",monthly:"За месяц",percentage:"Процент от заработка",none:"Без аренды"} as Record<string,string>)[rule.mode]}</strong><small>С ${rule.effectiveFrom}</small></div><b>${rule.mode==="percentage"?(rule.percentBps/100).toLocaleString("ru-RU")+"%":rule.mode==="none"?"0,00 BYN":formatBYN(rule.amountMinor)}</b></article>`).join("") : '<p class="empty-line">Правила аренды ещё не заданы.</p>'}</div>
+    </section>
+    <section class="settings-card"><h2>Комиссия таксопарка</h2>
+      <p>Выбери, как учитывать комиссию. Если она уже удержана в отчёте Яндекс Про, оставь первый режим — повторного списания не будет.</p>
+      <form id="commission-settings-form" class="settings-form">
+        <label>Способ учёта<select name="mode">
+          <option value="included_in_report" ${mode==="included_in_report"?"selected":""}>Уже учтена в отчёте</option>
+          <option value="fixed" ${mode==="fixed"?"selected":""}>Фиксированная сумма за день</option>
+          <option value="percent" ${mode==="percent"?"selected":""}>Процент от оплат пассажиров</option>
+          <option value="percent_plus_fixed" ${mode==="percent_plus_fixed"?"selected":""}>Процент + фиксированная сумма</option>
+        </select></label>
+        <label>Фиксированная сумма за день, BYN<input name="fixed" inputmode="decimal" value="${((settings?.parkCommissionFixedMinor??0)/100).toFixed(2).replace(".",",")}"></label>
+        <label>Процент от оплат пассажиров<input name="percent" inputmode="decimal" value="${((settings?.parkCommissionPercentBps??0)/100).toString().replace(".",",")}"></label>
+        <button class="primary-button" type="submit">Сохранить комиссию</button>
+      </form>
+    </section>
     <section class="settings-card"><h2>Резервная копия</h2><p>Сохраняйте копию всех доходов, расходов, пробега, выплат, категорий и правил аренды в файл JSON.</p><button class="primary-button" data-backup="export">Скачать резервную копию</button><label class="file-button">Восстановить из JSON<input type="file" accept="application/json,.json" data-backup="restore" hidden></label><p class="dialog-hint">Восстановление заменит текущие данные. Перед ним рекомендуется скачать свежую копию.</p></section>
-    <section class="settings-card"><h2>Хранение</h2><p>Данные хранятся локально на устройстве в IndexedDB. Удаление данных браузера может удалить и эту базу — регулярно делайте резервные копии.</p></section>
-    <section class="settings-card"><h2>Регион и валюта</h2><p>Беларусь · BYN</p><p class="dialog-hint">Редактирование аренды и комиссии подключим в следующем блоке настроек.</p></section>
+    <section class="settings-card"><h2>Регион и валюта</h2><p>Беларусь · BYN</p><p class="dialog-hint">Данные хранятся локально на этом устройстве.</p></section>
   `;
   target.querySelector('[data-backup="export"]')?.addEventListener("click",()=>void downloadBackup());
   target.querySelector<HTMLInputElement>('[data-backup="restore"]')?.addEventListener("change",event=>{
     const file=(event.currentTarget as HTMLInputElement).files?.[0];
     if(!file) return;
-    void restoreBackupFile(file).then(()=>{window.alert("Резервная копия восстановлена.");renderSettingsScreen();}).catch(error=>window.alert(error instanceof Error?error.message:"Не удалось восстановить копию"));
+    void restoreBackupFile(file).then(()=>{window.alert("Резервная копия восстановлена.");void renderSettingsScreen();}).catch(error=>window.alert(error instanceof Error?error.message:"Не удалось восстановить копию"));
+  });
+  target.querySelector<HTMLFormElement>("#rent-settings-form")?.addEventListener("submit",event=>{
+    event.preventDefault();
+    const form=event.currentTarget as HTMLFormElement;
+    const data=new FormData(form);
+    try {
+      const rentMode=String(data.get("mode")) as "daily"|"weekly"|"monthly"|"percentage"|"none";
+      const amount=String(data.get("amount")??"0").trim();
+      const percent=String(data.get("percent")??"0").trim().replace(",",".");
+      const amountMinor=amount ? moneyToMinor(amount) : 0;
+      const percentBps=percent ? Math.round(Number(percent)*100) : 0;
+      if(!Number.isFinite(percentBps)||percentBps<0) throw new Error("Введите корректный процент аренды");
+      void saveRentRule({id:crypto.randomUUID(),effectiveFrom:String(data.get("effectiveFrom")) as DateKey,mode:rentMode,amountMinor,percentBps})
+        .then(()=>{window.alert("Новое правило аренды сохранено.");void renderSettingsScreen();})
+        .catch(error=>window.alert(error instanceof Error?error.message:"Не удалось сохранить аренду"));
+    } catch(error) { window.alert(error instanceof Error?error.message:"Проверьте значения аренды"); }
+  });
+  target.querySelector<HTMLFormElement>("#commission-settings-form")?.addEventListener("submit",event=>{
+    event.preventDefault();
+    const data=new FormData(event.currentTarget as HTMLFormElement);
+    try {
+      const fixed=moneyToMinor(String(data.get("fixed")??"0"));
+      const percent=Number(String(data.get("percent")??"0").replace(",","."));
+      const percentBps=Math.round(percent*100);
+      if(!Number.isFinite(percentBps)||percentBps<0||percentBps>10000) throw new Error("Процент комиссии должен быть от 0 до 100");
+      void saveAppSettings({
+        key:"main",currency:"BYN",region:"BY",
+        parkCommissionMode:String(data.get("mode")) as "included_in_report"|"fixed"|"percent"|"percent_plus_fixed",
+        parkCommissionFixedMinor:fixed,parkCommissionPercentBps:percentBps,
+      }).then(()=>window.alert("Настройки комиссии сохранены.")).catch(error=>window.alert(error instanceof Error?error.message:"Не удалось сохранить настройки"));
+    } catch(error) { window.alert(error instanceof Error?error.message:"Проверьте настройки комиссии"); }
   });
 }
-
 function renderImportScreen(): void {
   const target = app!.querySelector<HTMLElement>("#screen-content");
   if (!target) return;
