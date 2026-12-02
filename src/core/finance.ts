@@ -216,9 +216,12 @@ export function calculateSummary(input: {
         ? percentPart : 0;
       return sum + fixedPart + variablePart;
     }, 0);
-  const periodExpenses = expenses.filter((item) =>
-    inPeriod(item.date, period) && item.category !== "park_commission",
-  );
+  const periodExpenses = expenses.filter((item) => {
+    if (!inPeriod(item.date, period) || item.category === "park_commission") return false;
+    const rentRule = activeRentRule(settings.rentRules, item.date);
+    if (item.category === "rent" && rentRule && rentRule.mode !== "none") return false;
+    return true;
+  });
   const ordinaryExpensesMinor = periodExpenses.reduce((sum, item) => {
     assertMinor(item.amountMinor, "Расход");
     return sum + item.amountMinor;
