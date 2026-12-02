@@ -25,6 +25,12 @@ describe("Yandex Pro screenshot parser", () => {
     expect(makeReportFingerprint(parsed)).toContain("2026-11-30");
   });
 
+  it("does not mistake the date for the amount when both share one line", () => {
+    const parsed = parseYandexReport("Доход за 30.11.2026: 74,06 BYN", 80);
+    expect(parsed.date).toBe("2026-11-30");
+    expect(parsed.accruedIncomeMinor).toBe(7406);
+  });
+
   it("leaves unrecognized values empty instead of replacing them with zero", () => {
     const parsed = parseYandexReport("Доход\n—", 30);
     expect(parsed.date).toBeNull();
