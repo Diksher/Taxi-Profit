@@ -1,6 +1,7 @@
 import "./styles.css";
 import { formatBYN, type DateKey } from "./core/finance";
-import { addExpense, addManualIncome, addPayout, getExpenseCategories, getFinanceSummary, localDateKey, saveDailyMileage } from "./app/data";
+import { addExpense, addManualIncome, addPayout, getExpenseCategories, getExpenseRecords, getFinanceSummary, getIncomeRecords, getMileageRecords, localDateKey, saveDailyMileage } from "./app/data";
+import { downloadBackup, restoreBackupFile } from "./database/backup";
 
 const today = localDateKey() as DateKey;
 const sections = [
@@ -38,13 +39,10 @@ function renderShell(content: string): void {
       button.classList.add("active");
       const section = sections.find((item) => item.id === button.dataset.section);
       if (section?.id === "home") void renderDashboard();
-      else {
-        const target = app!.querySelector<HTMLElement>("#screen-content");
-        if (target) target.innerHTML = `
-          <p class="eyebrow">TAXI PROFIT</p>
-          <h1>${section?.label ?? ""}</h1>
-          <section class="empty-state"><strong>Раздел в разработке</strong><p>Локальное хранилище уже подготовлено. Следующим шагом подключим сюда рабочие формы и списки.</p></section>`;
-      }
+      else if (section?.id === "expenses") void renderExpensesScreen();
+      else if (section?.id === "stats") void renderStatsScreen("week");
+      else if (section?.id === "settings") renderSettingsScreen();
+      else if (section?.id === "import") renderImportScreen();
     });
   });
 }
@@ -88,6 +86,107 @@ async function renderDashboard(): Promise<void> {
   }
 }
 
+
+
+async function renderExpensesScreen(): Promise<void> {
+  const target = app!.querySelector<HTMLElement>("#screen-content");
+  if (!target) return;
+  target.innerHTML = '<p class="muted">Загружаем расходы…</p>';
+  const [expenses, incomes, mileage, categories] = await Promise.all([
+    getExpenseRecords(), getIncomeRecords(), getMileageRecords(), getExpenseCategories(),
+  ]);
+  const names = new Map(categories.map((item) => [item.id, item.name]));
+  const rows = [...expenses].sort((a,b) => b.date.localeCompare(a.date));
+  target.innerHTML = `
+    <p class="eyebrow">УЧЁТ ДЕНЕГ</p><h1>Расходы и записи</h1>
+    <div class="action-grid">
+      <button data-action="expense"><b>−</b><span>Добавить расход</span></button>
+      <button data-action="income"><b>↗</b><span>Доход / выплата</span></button>
+      <button data-action="mileage"><b>⌁</b><span>Пробег</span></button>
+    </div>
+    <div class="section-heading"><h2>Расходы</h2><span class="muted">${rows.length} записей</span></div>
+    <div class="record-list">${rows.length ? rows.map(item => `
+      <article class="record-row"><div><strong>${names.get(item.category) ?? item.category}</strong><small>${item.date}${item.comment ? " · " + item.comment : ""}</small></div><b>−${formatBYN(item.amountMinor)}</b></article>`).join("") : '<p class="empty-line">Расходов пока нет.</p>'}</div>
+    <div class="section-heading"><h2>Доходы</h2><span class="muted">${incomes.length} записей</span></div>
+    <div class="record-list">${incomes.length ? incomes.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(item => `
+      <article class="record-row"><div><strong>${item.source === "yandex_pro" ? "Яндекс Про" : "Ручной доход"}</strong><small>${item.date}</small></div><b>+${formatBYN(item.accruedIncomeMinor)}</b></article>`).join("") : '<p class="empty-line">Доходов пока нет.</p>'}</div>
+    <div class="section-heading"><h2>Пробег</h2><span class="muted">${mileage.length} дней</span></div>
+    <div class="record-list">${mileage.length ? mileage.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(item => `
+      <article class="record-row"><div><strong>${item.date}</strong><small>Пробег за день</small></div><b>${item.kilometers.toLocaleString("ru-RU")} км</b></article>`).join("") : '<p class="empty-line">Пробег пока не внесён.</p>'}</div>
+  `;
+  target.querySelectorAll<HTMLButtonElement>("[data-action]").forEach(button => button.addEventListener("click",()=>void openQuickEntry(button.dataset.action ?? "")));
+}
+
+function shiftDate(date: Date, days: number): Date {
+  const result = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  result.setDate(result.getDate() + days);
+  return result;
+}
+
+function dateKeyOf(date: Date): DateKey {
+  return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}` as DateKey;
+}
+
+async function renderStatsScreen(range: "today" | "week" | "month" = "week"): Promise<void> {
+  const target = app!.querySelector<HTMLElement>("#screen-content");
+  if (!target) return;
+  const now = new Date();
+  const end = dateKeyOf(now);
+  const start = range === "today" ? end : range === "month"
+    ? dateKeyOf(new Date(now.getFullYear(), now.getMonth(), 1))
+    : dateKeyOf(shiftDate(now, -((now.getDay()+6)%7)));
+  const summary = await getFinanceSummary({from:start,to:end});
+  target.innerHTML = `
+    <p class="eyebrow">АНАЛИЗ РАБОТЫ</p><h1>Статистика</h1>
+    <div class="period-tabs">
+      <button data-period="today" class="${range==="today"?"selected":""}">Сегодня</button>
+      <button data-period="week" class="${range==="week"?"selected":""}">Неделя</button>
+      <button data-period="month" class="${range==="month"?"selected":""}">Месяц</button>
+    </div>
+    <p class="muted period-caption">${start} — ${end}</p>
+    <section class="profit-card"><span class="muted">Чистая прибыль</span><strong class="profit-value">${formatBYN(summary.profitMinor)}</strong><span class="muted">Доход минус расходы и аренда</span></section>
+    <div class="metrics-grid stats-grid">
+      <article><span>Доход</span><strong>${formatBYN(summary.incomeMinor)}</strong></article>
+      <article><span>Расходы</span><strong>${formatBYN(summary.expensesMinor)}</strong></article>
+      <article><span>Пробег</span><strong>${summary.kilometers.toLocaleString("ru-RU")} км</strong></article>
+      <article><span>Доход / км</span><strong>${summary.incomePerKm===null?"—":formatBYN(Math.round(summary.incomePerKm*100))}</strong></article>
+      <article><span>Прибыль / км</span><strong>${summary.profitPerKm===null?"—":formatBYN(Math.round(summary.profitPerKm*100))}</strong></article>
+      <article><span>Аренда</span><strong>${formatBYN(summary.rentMinor)}</strong></article>
+      <article><span>Среднее за день</span><strong>${formatBYN(summary.averageProfitPerCalendarDayMinor)}</strong></article>
+      <article><span>Среднее за смену</span><strong>${summary.averageProfitPerWorkingDayMinor===null?"—":formatBYN(summary.averageProfitPerWorkingDayMinor)}</strong></article>
+    </div>
+    <p class="notice">Среднее за календарный день учитывает выходные. Среднее за смену считается по дням с доходом.</p>
+    <button class="primary-button export-csv" data-export="csv">Экспорт CSV — добавим следующим шагом</button>
+  `;
+  target.querySelectorAll<HTMLButtonElement>("[data-period]").forEach(button=>button.addEventListener("click",()=>void renderStatsScreen(button.dataset.period as "today"|"week"|"month")));
+}
+
+function renderSettingsScreen(): void {
+  const target = app!.querySelector<HTMLElement>("#screen-content");
+  if (!target) return;
+  target.innerHTML = `
+    <p class="eyebrow">ПРИЛОЖЕНИЕ</p><h1>Настройки и данные</h1>
+    <section class="settings-card"><h2>Резервная копия</h2><p>Сохраняйте копию всех доходов, расходов, пробега, выплат, категорий и правил аренды в файл JSON.</p><button class="primary-button" data-backup="export">Скачать резервную копию</button><label class="file-button">Восстановить из JSON<input type="file" accept="application/json,.json" data-backup="restore" hidden></label><p class="dialog-hint">Восстановление заменит текущие данные. Перед ним рекомендуется скачать свежую копию.</p></section>
+    <section class="settings-card"><h2>Хранение</h2><p>Данные хранятся локально на устройстве в IndexedDB. Удаление данных браузера может удалить и эту базу — регулярно делайте резервные копии.</p></section>
+    <section class="settings-card"><h2>Регион и валюта</h2><p>Беларусь · BYN</p><p class="dialog-hint">Редактирование аренды и комиссии подключим в следующем блоке настроек.</p></section>
+  `;
+  target.querySelector('[data-backup="export"]')?.addEventListener("click",()=>void downloadBackup());
+  target.querySelector<HTMLInputElement>('[data-backup="restore"]')?.addEventListener("change",event=>{
+    const file=(event.currentTarget as HTMLInputElement).files?.[0];
+    if(!file) return;
+    void restoreBackupFile(file).then(()=>{window.alert("Резервная копия восстановлена.");void renderDashboard();}).catch(error=>window.alert(error instanceof Error?error.message:"Не удалось восстановить копию"));
+  });
+}
+
+function renderImportScreen(): void {
+  const target = app!.querySelector<HTMLElement>("#screen-content");
+  if (!target) return;
+  target.innerHTML = `
+    <p class="eyebrow">ЯНДЕКС ПРО</p><h1>Импорт отчёта</h1>
+    <section class="settings-card"><h2>Загрузка скриншотов</h2><p>На следующем этапе подключим локальное распознавание текста. Скриншот будет обработан на устройстве, а данные попадут в историю только после твоего подтверждения.</p><p class="dialog-hint">Поддерживаемые форматы: JPG, JPEG, PNG, WEBP. Один дневной отчёт на дату.</p><label class="file-button">Выбрать скриншот<input type="file" accept="image/jpeg,image/png,image/webp" disabled></label></section>
+    <section class="settings-card"><h2>История импортов</h2><p>Пока импортов нет.</p></section>
+  `;
+}
 
 function moneyToMinor(value: string): number {
   const normalized = value.trim().replace(/\\s/g, "").replace(",", ".");
