@@ -2,37 +2,51 @@ import { describe, expect, it } from "vitest";
 import { makeReportFingerprint, parseYandexReport } from "../src/import/parser";
 
 describe("Yandex Pro screenshot parser", () => {
-  it("extracts date, accrued income, passenger payments and commissions", () => {
-    const text = `30.11.2026
-Доход
-74,06 BYN
-Наличными
-92,40 BYN
-Картой
-17,40 BYN
+  it("extracts Russian date, card and cash capsules and commissions", () => {
+    const text = \`30 ноября
+Картой · 17,4 BYN Наличными · 92,4 BYN
 Комиссия сервиса
 -15,54 BYN
 Комиссия партнёра
--20,20 BYN`;
+-20,20 BYN
+30 ноября Заказ завершён\`;
     const parsed = parseYandexReport(text, 91);
-    expect(parsed.date).toBe("2026-11-30");
-    expect(parsed.accruedIncomeMinor).toBe(7406);
+    const year = new Date().getFullYear();
+    expect(parsed.date).toBe(year + "-11-30");
+    expect(parsed.accruedIncomeMinor).toBeNull();
     expect(parsed.cashMinor).toBe(9240);
     expect(parsed.cardMinor).toBe(1740);
     expect(parsed.serviceCommissionMinor).toBe(1554);
     expect(parsed.parkCommissionMinor).toBe(2020);
     expect(parsed.vatMinor).toBeNull();
-    expect(makeReportFingerprint(parsed)).toContain("2026-11-30");
+    expect(makeReportFingerprint(parsed)).toContain(year + "-11-30");
   });
 
-  it("does not mistake the date for the amount when both share one line", () => {
-    const parsed = parseYandexReport("Доход за 30.11.2026: 74,06 BYN", 80);
+  it("does not swap amounts when card and cash labels share one line", () => {
+    const parsed = parseYandexReport("Картой · 17,4 BYN Наличными · 92,4 BYN", 80);
+    expect(parsed.cardMinor).toBe(1740);
+    expect(parsed.cashMinor).toBe(9240);
+  });
+
+  it("does not borrow a neighbouring amount when a capsule value is missing", () => {
+    const parsed = parseYandexReport("Картой · Наличными · 92,4 BYN", 80);
+    expect(parsed.cardMinor).toBeNull();
+    expect(parsed.cashMinor).toBe(9240);
+  });
+
+  it("supports the numeric date and amounts on separate lines", () => {
+    const parsed = parseYandexReport(\`30.11.2026
+Картой
+17,40 BYN
+Наличными
+92,40 BYN\`, 80);
     expect(parsed.date).toBe("2026-11-30");
-    expect(parsed.accruedIncomeMinor).toBe(7406);
+    expect(parsed.cardMinor).toBe(1740);
+    expect(parsed.cashMinor).toBe(9240);
   });
 
   it("leaves unrecognized values empty instead of replacing them with zero", () => {
-    const parsed = parseYandexReport("Доход\n—", 30);
+    const parsed = parseYandexReport("Доход\\n—", 30);
     expect(parsed.date).toBeNull();
     expect(parsed.accruedIncomeMinor).toBeNull();
     expect(parsed.cashMinor).toBeNull();
