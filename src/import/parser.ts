@@ -1,7 +1,7 @@
 import type { DateKey } from "../core/finance";
 export interface ParsedYandexReport {
   date: DateKey | null; accruedIncomeMinor: number | null; cashMinor: number | null;
-  cardMinor: number | null; serviceCommissionMinor: number | null; parkCommissionMinor: number | null;
+  cardMinor: number | null; commissionDiscountMinor: number; serviceCommissionMinor: number | null; parkCommissionMinor: number | null;
   vatMinor: number | null; confidence: number; rawText: string;
 }
 const MONTHS: Record<string, number> = { января:1, февраля:2, марта:3, апреля:4, мая:5, июня:6, июля:7, августа:8, сентября:9, октября:10, ноября:11, декабря:12 };
@@ -10,6 +10,7 @@ const MONEY_PATTERN = "([−–-]?\\s*[0-9Оо]+(?:[ \\u00a0][0-9Оо]{3})*(?:[.
 const LABELS = [
   /(?:картой|по\s+карте|безнал(?:ичн\w*)?)/i,
   /наличн(?:ыми|ые|ым)?/i,
+  /скидка\s+на\s+комисси[юи]/i,
   /комисси[яи]\s+сервиса/i,
   /доп\.?\s*услуг[а-яё]*/i,
   /комисси[яи]\s+(?:партн[её]ра|парка)|комисси[яи]\s+парт/i,
@@ -46,7 +47,9 @@ function moneyFor(rawText:string,label:RegExp):number|null {
 }
 export function parseYandexReport(rawText:string,confidence:number):ParsedYandexReport {
   const cashMinor=moneyFor(rawText,/наличн(?:ыми|ые|ым)?/i);
-  const cardMinor=moneyFor(rawText,/(?:картой|по\s+карте|безнал(?:ичн\w*)?)/i);
+  const baseCardMinor=moneyFor(rawText,/(?:картой|по\s+карте|безнал(?:ичн\w*)?)/i);
+  const commissionDiscountMinor=moneyFor(rawText,/скидка\s+на\s+комисси[юи]/i)??0;
+  const cardMinor=baseCardMinor===null ? null : baseCardMinor+commissionDiscountMinor;
   const baseServiceCommissionMinor=moneyFor(rawText,/комисси[яи]\s+сервиса/i);
   const additionalServicesMinor=moneyFor(rawText,/доп\.?\s*услуг[а-яё]*/i);
   const serviceCommissionMinor=baseServiceCommissionMinor===null
@@ -58,11 +61,11 @@ export function parseYandexReport(rawText:string,confidence:number):ParsedYandex
     : null;
   return {
     date:parseDate(rawText), accruedIncomeMinor: calculatedIncome!==null && calculatedIncome>=0 ? calculatedIncome : null,
-    cashMinor, cardMinor, serviceCommissionMinor, parkCommissionMinor,
+    cashMinor, cardMinor, commissionDiscountMinor, serviceCommissionMinor, parkCommissionMinor,
     vatMinor:null, confidence, rawText,
   };
 }
 export function makeReportFingerprint(report:ParsedYandexReport):string {
   return ["yandex_pro",report.date??"no-date",report.accruedIncomeMinor??"?",report.cashMinor??"?",
-    report.cardMinor??"?",report.serviceCommissionMinor??"?",report.parkCommissionMinor??"?",report.vatMinor??"?"].join("|");
+    report.cardMinor??"?",report.commissionDiscountMinor,report.serviceCommissionMinor??"?",report.parkCommissionMinor??"?",report.vatMinor??"?"].join("|");
 }

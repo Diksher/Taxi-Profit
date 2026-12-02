@@ -76,4 +76,16 @@ describe("Yandex Pro screenshot parser", () => {
     expect(parsed.serviceCommissionMinor).toBe(88);
   });
 
+  it("adds commission discount to card receipts without charging commission on the discount", () => {
+    const text = "25 ноября - 14 заказов\n309,23 BYN\nКартой · 82,1 BYN Наличными · 33,7 BYN\nСкидка на комиссию · 232,1 BYN\nКомиссия сервиса · -16,98 BYN\nКомиссии партнёра · -21,69 BYN";
+    const parsed = parseYandexReport(text, 95);
+    expect(parsed.date).toBe(new Date().getFullYear() + "-11-25");
+    expect(parsed.commissionDiscountMinor).toBe(23210);
+    expect(parsed.cardMinor).toBe(31420);
+    expect(parsed.cashMinor).toBe(3370);
+    expect(parsed.serviceCommissionMinor).toBe(1698);
+    expect(parsed.parkCommissionMinor).toBe(2169);
+    expect(parsed.accruedIncomeMinor).toBe(30923);
+  });
+
 });
