@@ -5,6 +5,8 @@ const period = { from: "2026-11-30" as DateKey, to: "2026-11-30" as DateKey };
 const settings: FinanceSettings = {
   rentRules: [],
   parkCommissionMode: "included_in_report",
+  parkCommissionFixedMinor: 0,
+  parkCommissionPercentBps: 0,
 };
 
 describe("Taxi Profit financial core", () => {
@@ -60,6 +62,35 @@ describe("Taxi Profit financial core", () => {
       ],
     );
     expect(rent).toBe(Math.round(35000 / 7 + 35000 / 7 + 42000 / 7 + 42000 / 7));
+  });
+
+  it("calculates park commission only when it is not included in the report", () => {
+    const report = {
+      id: "day-commission", date: period.from, source: "yandex_pro" as const,
+      accruedIncomeMinor: 10000, cashMinor: 5000, cardMinor: 6000,
+      serviceCommissionMinor: 500, parkCommissionMinor: 0,
+      passengerPaymentsMinor: 11000, confirmed: true,
+    };
+    const result = calculateSummary({
+      period, incomes: [report], expenses: [], mileage: [], payouts: [],
+      settings: { ...settings, parkCommissionMode: "percent_plus_fixed", parkCommissionFixedMinor: 300, parkCommissionPercentBps: 1000 },
+    });
+    expect(result.expensesMinor).toBe(1400);
+    expect(result.profitMinor).toBe(8600);
+  });
+
+  it("does not charge a park commission twice when the report already includes it", () => {
+    const report = {
+      id: "day-included", date: period.from, source: "yandex_pro" as const,
+      accruedIncomeMinor: 7406, cashMinor: 9240, cardMinor: 1740,
+      serviceCommissionMinor: 1554, parkCommissionMinor: 2020,
+      passengerPaymentsMinor: 10980, confirmed: true,
+    };
+    const result = calculateSummary({
+      period, incomes: [report], expenses: [], mileage: [], payouts: [],
+      settings: { ...settings, parkCommissionMode: "included_in_report", parkCommissionFixedMinor: 2020, parkCommissionPercentBps: 1000 },
+    });
+    expect(result.profitMinor).toBe(7406);
   });
 
   it("returns null per-kilometre values when mileage is zero", () => {
