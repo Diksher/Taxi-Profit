@@ -1,7 +1,7 @@
 import type { DailyIncome, Expense, Mileage, Payout, RentRule } from "../core/finance";
 
 export const DB_NAME = "taxi-profit";
-export const DB_VERSION = 1;
+export const DB_VERSION = 2;
 
 export interface ImportRecord {
   id: string;
@@ -31,7 +31,7 @@ export interface CategoryRecord {
   archived?: boolean;
 }
 
-export interface DatabaseSnapshot {
+export interface CardOperationRecord {\n  id: string;\n  date: string;\n  amountMinor: number;\n  kind: "withdrawal";\n  comment: string;\n}\n\nexport interface DatabaseSnapshot {
   incomes: DailyIncome[];
   expenses: Expense[];
   mileage: Mileage[];
@@ -115,7 +115,7 @@ export function openDatabase(): Promise<IDBDatabase> {
           parkCommissionPercentBps: 0,
         } satisfies AppSettingsRecord);
       }
-      if (!db.objectStoreNames.contains("categories")) {
+      if (!db.objectStoreNames.contains("cardOperations")) {\n        const store = db.createObjectStore("cardOperations", { keyPath: "id" });\n        store.createIndex("date", "date");\n      }\n      if (!db.objectStoreNames.contains("categories")) {
         const store = db.createObjectStore("categories", { keyPath: "id" });
         const defaults: CategoryRecord[] = [
           { id: "rent", name: "Аренда автомобиля", isDefault: true },
@@ -241,7 +241,7 @@ export async function saveMileage(record: Mileage): Promise<void> {
 }
 
 export async function getSnapshot(): Promise<DatabaseSnapshot> {
-  const [incomes, expenses, mileage, payouts, rentRules, imports, settings, categories] = await Promise.all([
+  const [incomes, expenses, mileage, payouts, rentRules, imports, settings, categories, cardOperations] = await Promise.all([
     getAll<DailyIncome>("incomes"),
     getAll<Expense>("expenses"),
     getAll<Mileage>("mileage"),
