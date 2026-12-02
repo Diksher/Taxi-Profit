@@ -332,7 +332,7 @@ async function openQuickEntry(action: string): Promise<void> {
 
   if (action === "expense") {
     fields = `
-      <label>Дата<input name="date" type="date" value="${date}" required></label>
+      <label>Дата<input name="date" type="date" value="${selectedDashboardDate}" max="${date}" required></label>
       <label>Сумма, BYN<input name="amount" inputmode="decimal" placeholder="Например, 25,50" required></label>
       <label>Категория<select name="category">${categories.map((item) => `<option value="${item.id}">${item.name}</option>`).join("")}</select></label>
       <label>Комментарий<input name="comment" maxlength="160" placeholder="Необязательно"></label>`;
@@ -381,7 +381,7 @@ async function openQuickEntry(action: string): Promise<void> {
           });
         } else if (action === "mileage") {
           const km = Number(String(data.get("kilometers") ?? "").replace(",", "."));
-          if (!Number.isFinite(km) || km < 0) throw new Error("Введите корректный пробег");
+          if (!Number.isFinite(km) || km <= 0) throw new Error("Пробег за рабочий день должен быть больше нуля");
           await saveDailyMileage(entryDate, km);
         } else {
           const amountMinor = moneyToMinor(String(data.get("amount") ?? ""));
