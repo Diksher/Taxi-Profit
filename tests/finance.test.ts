@@ -93,6 +93,22 @@ describe("Taxi Profit financial core", () => {
     expect(result.profitMinor).toBe(7406);
   });
 
+  it("does not double count a manual rent expense when a rent rule is active", () => {
+    const result = calculateSummary({
+      period,
+      incomes: [],
+      expenses: [{ id: "rent-manual", date: period.from, amountMinor: 39000, category: "rent" }],
+      mileage: [],
+      payouts: [],
+      settings: {
+        ...settings,
+        rentRules: [{ id: "rent-rule", effectiveFrom: "2026-11-01", mode: "weekly", amountMinor: 39000, percentBps: 0 }],
+      },
+    });
+    expect(result.rentMinor).toBe(39000 / 7);
+    expect(result.expensesMinor).toBe(Math.round(39000 / 7));
+  });
+
   it("returns null per-kilometre values when mileage is zero", () => {
     const result = calculateSummary({
       period,
