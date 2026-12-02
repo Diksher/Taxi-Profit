@@ -4,6 +4,7 @@ import { checkReportDuplicate } from "./duplicate-check";
 import { preprocessImage, sha256File, sha256Text } from "./image-processing";
 import { recognizeRussianText, type OcrProgress } from "./ocr";
 import { makeReportFingerprint, parseYandexReport, type ParsedYandexReport } from "./parser";
+import { chooseCrop, type CropRegion } from "./crop-selector";
 
 interface PreparedImport {
   file: File;
@@ -40,13 +41,13 @@ function renderProgress(target: HTMLElement, file: File, index: number, total: n
     </section>`;
 }
 
-async function prepareImport(file: File, target: HTMLElement, index: number, total: number): Promise<PreparedImport> {
+async function prepareImport(file: File, target: HTMLElement, index: number, total: number, crop: CropRegion): Promise<PreparedImport> {
   const allowed = ["image/jpeg", "image/png", "image/webp"];
   if (!allowed.includes(file.type)) throw new Error("Поддерживаются только JPG, JPEG, PNG и WEBP.");
   if (file.size > 20 * 1024 * 1024) throw new Error("Размер изображения не должен превышать 20 МБ.");
 
   renderProgress(target, file, index, total, "Подготавливаем изображение", 0.05);
-  const [sha256, processed] = await Promise.all([sha256File(file), preprocessImage(file)]);
+  const [sha256, processed] = await Promise.all([sha256File(file), preprocessImage(file, crop)]);
   const result = await recognizeRussianText(processed, (progress: OcrProgress) => {
     renderProgress(target, file, index, total, progress.status, progress.progress);
   });
@@ -162,7 +163,9 @@ async function processBatch(files: File[], target: HTMLElement): Promise<void> {
   for (let index = 0; index < files.length; index += 1) {
     const file = files[index];
     try {
-      const prepared = await prepareImport(file, target, index, files.length);
+      const crop = await chooseCrop(file, target);
+      if (!crop) break;
+      const prepared = await prepareImport(file, target, index, files.length, crop);
       const duplicate = await checkReportDuplicate(prepared.parsed.date, prepared.sha256, prepared.fingerprint);
       if (duplicate.duplicate) {
         target.innerHTML = `
