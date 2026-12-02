@@ -102,3 +102,17 @@ export async function getMileageRecords(): Promise<Mileage[]> {
 export async function getPayoutRecords(): Promise<Payout[]> {
   return getAll<Payout>("payouts");
 }
+
+export async function getRentRules(): Promise<RentRule[]> {
+  return getAll<RentRule>("rentRules");
+}
+
+export async function saveRentRule(rule: RentRule): Promise<void> {
+  if (!Number.isSafeInteger(rule.amountMinor) || rule.amountMinor < 0) {
+    throw new Error("Сумма аренды должна быть неотрицательной");
+  }
+  if (!Number.isSafeInteger(rule.percentBps) || rule.percentBps < 0) {
+    throw new Error("Процент аренды должен быть неотрицательным");
+  }
+  await putRecord("rentRules", rule);
+}
