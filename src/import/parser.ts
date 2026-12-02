@@ -20,10 +20,10 @@ const MONTH_PATTERN = Object.keys(MONTHS).join("|");
 const MONEY_PATTERN = "([−–-]?\\s*\\d+(?:[ \\u00a0]\\d{3})*(?:[.,]\\d{1,2})?)";
 
 const LABELS = [
-  /(?:картой|по\\s+карте|безнал(?:ичн\\w*)?)/i,
+  /(?:картой|по\s+карте|безнал(?:ичн\w*)?)/i,
   /наличн(?:ыми|ые|ым)?/i,
-  /комиссия\\s+сервиса/i,
-  /комиссия\\s+(?:партн[её]ра|парка)|комиссия\\s+парт/i,
+  /комиссия\s+сервиса/i,
+  /комиссия\s+(?:партн[её]ра|парка)|комиссия\s+парт/i,
 ];
 
 function toDateKey(year: number, month: number, day: number): DateKey | null {
@@ -34,8 +34,8 @@ function toDateKey(year: number, month: number, day: number): DateKey | null {
 
 function parseDate(text: string): DateKey | null {
   const normalized = text.toLowerCase().replace(/ё/g, "е");
-  // Do not use \\b after a Cyrillic month: JavaScript word boundaries are ASCII-oriented.
-  const russian = normalized.match(new RegExp("(^|[^0-9])(\\\\d{1,2})\\\\s+(" + MONTH_PATTERN + ")(?=$|[^а-я])(?:\\\\s+(20\\\\d{2}))?", "i"));
+  // Do not use \b after a Cyrillic month: JavaScript word boundaries are ASCII-oriented.
+  const russian = normalized.match(new RegExp("(^|[^0-9])(\\d{1,2})\\s+(" + MONTH_PATTERN + ")(?=$|[^а-я])(?:\\s+(20\\d{2}))?", "i"));
   if (russian) {
     const day = Number(russian[2]);
     const month = MONTHS[russian[3]];
@@ -43,21 +43,20 @@ function parseDate(text: string): DateKey | null {
     const date = toDateKey(year, month, day);
     if (date) return date;
   }
-  const numeric = text.match(/\\b(\\d{1,2})[.\\/-](\\d{1,2})[.\\/-](20\\d{2})\\b/);
+  const numeric = text.match(/\b(\d{1,2})[./-](\d{1,2})[./-](20\d{2})\b/);
   if (numeric) return toDateKey(Number(numeric[3]), Number(numeric[2]), Number(numeric[1]));
   return null;
 }
 
 function parseAmount(value: string): number | null {
-  const normalized = value.replace(/[−–]/g, "-").replace(/[ \\u00a0]/g, "").replace(",", ".");
+  const normalized = value.replace(/[−–]/g, "-").replace(/[ \u00a0]/g, "").replace(",", ".");
   const amount = Number(normalized.replace(/^-/, ""));
   return Number.isFinite(amount) ? Math.round(amount * 100) : null;
 }
 
 function moneyFor(rawText: string, label: RegExp): number | null {
-  // Find the requested label, then inspect only the text before the next known label.
-  // This prevents a missing value from borrowing the neighbouring capsule's amount.
-  const normalized = rawText.replace(/\\r/g, "").replace(/[\\t]+/g, " ");
+  // Inspect only the text between this label and the next known label.
+  const normalized = rawText.replace(/\r/g, "").replace(/[\t]+/g, " ");
   const match = label.exec(normalized);
   if (!match || match.index === undefined) return null;
 
@@ -80,9 +79,9 @@ export function parseYandexReport(rawText: string, confidence: number): ParsedYa
     date: parseDate(rawText),
     accruedIncomeMinor: null,
     cashMinor: moneyFor(rawText, /наличн(?:ыми|ые|ым)?/i),
-    cardMinor: moneyFor(rawText, /(?:картой|по\\s+карте|безнал(?:ичн\\w*)?)/i),
-    serviceCommissionMinor: moneyFor(rawText, /комиссия\\s+сервиса/i),
-    parkCommissionMinor: moneyFor(rawText, /комиссия\\s+(?:партн[её]ра|парка)|комиссия\\s+парт/i),
+    cardMinor: moneyFor(rawText, /(?:картой|по\s+карте|безнал(?:ичн\w*)?)/i),
+    serviceCommissionMinor: moneyFor(rawText, /комиссия\s+сервиса/i),
+    parkCommissionMinor: moneyFor(rawText, /комиссия\s+(?:партн[её]ра|парка)|комиссия\s+парт/i),
     vatMinor: null,
     confidence,
     rawText,
