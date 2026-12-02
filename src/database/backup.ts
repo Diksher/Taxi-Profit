@@ -6,7 +6,7 @@ import {
 
 export interface TaxiProfitBackup {
   app: "taxi-profit";
-  schemaVersion: 1;
+  schemaVersion: 2;
   exportedAt: string;
   data: DatabaseSnapshot;
 }
@@ -14,7 +14,7 @@ export interface TaxiProfitBackup {
 export async function createBackup(): Promise<TaxiProfitBackup> {
   return {
     app: "taxi-profit",
-    schemaVersion: 1,
+    schemaVersion: 2,
     exportedAt: new Date().toISOString(),
     data: await getSnapshot(),
   };
@@ -39,7 +39,7 @@ export async function restoreBackupFile(file: File): Promise<void> {
   if (!parsed || typeof parsed !== "object") throw new Error("Некорректный файл резервной копии");
 
   const backup = parsed as Partial<TaxiProfitBackup>;
-  if (backup.app !== "taxi-profit" || backup.schemaVersion !== 1 || !backup.data) {
+  if (backup.app !== "taxi-profit" || ![1, 2].includes(backup.schemaVersion ?? 0) || !backup.data) {
     throw new Error("Файл не является совместимой резервной копией Taxi Profit");
   }
 
@@ -48,5 +48,5 @@ export async function restoreBackupFile(file: File): Promise<void> {
     if (!Array.isArray(backup.data[key])) throw new Error(`В резервной копии повреждён раздел: ${key}`);
   }
 
-  await replaceSnapshot(backup.data);
+  const migrated = { ...backup.data, cardOperations: Array.isArray((backup.data as DatabaseSnapshot).cardOperations) ? (backup.data as DatabaseSnapshot).cardOperations : [] };\n  await replaceSnapshot(migrated);
 }
