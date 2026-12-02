@@ -4,7 +4,7 @@ import { checkReportDuplicate } from "./duplicate-check";
 import { preprocessImage, sha256File, sha256Text } from "./image-processing";
 import { recognizeRussianText, type OcrProgress } from "./ocr";
 import { makeReportFingerprint, parseYandexReport, type ParsedYandexReport } from "./parser";
-import { chooseCrop, type CropRegion } from "./crop-selector";
+import type { CropRegion } from "./crop-selector";
 
 interface PreparedImport {
   file: File;
@@ -163,8 +163,7 @@ async function processBatch(files: File[], target: HTMLElement): Promise<void> {
   for (let index = 0; index < files.length; index += 1) {
     const file = files[index];
     try {
-      const crop = await chooseCrop(file, target);
-      if (!crop) break;
+      const crop: CropRegion = { x: 0, y: 0, width: 1, height: 1 };
       const prepared = await prepareImport(file, target, index, files.length, crop);
       const duplicate = await checkReportDuplicate(prepared.parsed.date, prepared.sha256, prepared.fingerprint);
       if (duplicate.duplicate) {
