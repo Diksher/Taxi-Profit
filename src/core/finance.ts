@@ -25,6 +25,8 @@ export interface DailyIncome {
   parkCommissionMinor: number;
   /** Сумма оплат пассажиров; справочное поле, не прибавляется к доходу. */
   passengerPaymentsMinor: number;
+  vatMinor?: number;
+  comment?: string;
   confirmed: boolean;
 }
 
