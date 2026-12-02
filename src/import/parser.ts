@@ -20,10 +20,10 @@ const MONTH_PATTERN = Object.keys(MONTHS).join("|");
 const MONEY_PATTERN = "([−–-]?\\s*\\d+(?:[ \\u00a0]\\d{3})*(?:[.,]\\d{1,2})?)";
 
 const LABELS = [
-  /(?:картой|по\s+карте|безнал(?:ичн\w*)?)/i,
+  /(?:картой|по\\s+карте|безнал(?:ичн\\w*)?)/i,
   /наличн(?:ыми|ые|ым)?/i,
-  /комиссия\s+сервиса/i,
-  /комиссия\s+(?:партн[её]ра|парка)|комиссия\s+парт/i,
+  /комисси[яи]\\s+сервиса/i,
+  /комисси[яи]\\s+(?:партн[её]ра|парка)|комисси[яи]\\s+парт/i,
 ];
 
 function toDateKey(year: number, month: number, day: number): DateKey | null {
@@ -34,29 +34,28 @@ function toDateKey(year: number, month: number, day: number): DateKey | null {
 
 function parseDate(text: string): DateKey | null {
   const normalized = text.toLowerCase().replace(/ё/g, "е");
-  // Do not use \b after a Cyrillic month: JavaScript word boundaries are ASCII-oriented.
-  const russian = normalized.match(new RegExp("(^|[^0-9])(\\d{1,2})\\s+(" + MONTH_PATTERN + ")(?=$|[^а-я])(?:\\s+(20\\d{2}))?", "i"));
+  // OCR may add punctuation after the date or vary the spacing around the Russian month.
+  const russian = normalized.match(new RegExp("(?:^|[^\\p{L}\\d])(\\d{1,2})[\\s.,;:]+(" + MONTH_PATTERN + ")(?:\\s+(20\\d{2}))?(?=$|[^\\p{L}])", "iu"));
   if (russian) {
-    const day = Number(russian[2]);
-    const month = MONTHS[russian[3]];
-    const year = Number(russian[4] ?? new Date().getFullYear());
+    const day = Number(russian[1]);
+    const month = MONTHS[russian[2]];
+    const year = Number(russian[3] ?? new Date().getFullYear());
     const date = toDateKey(year, month, day);
     if (date) return date;
   }
-  const numeric = text.match(/\b(\d{1,2})[./-](\d{1,2})[./-](20\d{2})\b/);
+  const numeric = text.match(/(?:^|[^0-9])(\\d{1,2})[./-](\\d{1,2})[./-](20\\d{2})(?:$|[^0-9])/);
   if (numeric) return toDateKey(Number(numeric[3]), Number(numeric[2]), Number(numeric[1]));
   return null;
 }
 
 function parseAmount(value: string): number | null {
-  const normalized = value.replace(/[−–]/g, "-").replace(/[ \u00a0]/g, "").replace(",", ".");
+  const normalized = value.replace(/[−–]/g, "-").replace(/[ \\u00a0]/g, "").replace(",", ".");
   const amount = Number(normalized.replace(/^-/, ""));
   return Number.isFinite(amount) ? Math.round(amount * 100) : null;
 }
 
 function moneyFor(rawText: string, label: RegExp): number | null {
-  // Inspect only the text between this label and the next known label.
-  const normalized = rawText.replace(/\r/g, "").replace(/[\t]+/g, " ");
+  const normalized = rawText.replace(/\\r/g, "").replace(/[\\t]+/g, " ");
   const match = label.exec(normalized);
   if (!match || match.index === undefined) return null;
 
@@ -79,9 +78,9 @@ export function parseYandexReport(rawText: string, confidence: number): ParsedYa
     date: parseDate(rawText),
     accruedIncomeMinor: null,
     cashMinor: moneyFor(rawText, /наличн(?:ыми|ые|ым)?/i),
-    cardMinor: moneyFor(rawText, /(?:картой|по\s+карте|безнал(?:ичн\w*)?)/i),
-    serviceCommissionMinor: moneyFor(rawText, /комиссия\s+сервиса/i),
-    parkCommissionMinor: moneyFor(rawText, /комиссия\s+(?:партн[её]ра|парка)|комиссия\s+парт/i),
+    cardMinor: moneyFor(rawText, /(?:картой|по\\s+карте|безнал(?:ичн\\w*)?)/i),
+    serviceCommissionMinor: moneyFor(rawText, /комисси[яи]\\s+сервиса/i),
+    parkCommissionMinor: moneyFor(rawText, /комисси[яи]\\s+(?:партн[её]ра|парка)|комисси[яи]\\s+парт/i),
     vatMinor: null,
     confidence,
     rawText,
