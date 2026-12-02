@@ -197,6 +197,46 @@ export async function deleteRecord(storeName: StoreName, key: IDBValidKey): Prom
   await transactionDone(tx);
 }
 
+export async function updateIncomeAndImport(record: DailyIncome, previousDate: string): Promise<void> {
+  const db = await openDatabase();
+  const tx = db.transaction(["incomes", "imports"], "readwrite");
+  const incomes = tx.objectStore("incomes");
+  const imports = tx.objectStore("imports");
+  const sameDate = await requestResult(incomes.index("dateSource").get([record.date, record.source])) as DailyIncome | undefined;
+  if (sameDate && sameDate.id !== record.id) {
+    tx.abort();
+    throw new Error("На эту дату уже есть отчёт. Выбери другую дату или исправь существующую запись.");
+  }
+  incomes.put(record);
+  const linked = await requestResult(imports.index("date").getAll(previousDate)) as ImportRecord[];
+  for (const item of linked) {
+    if (item.incomeId === record.id) imports.put({ ...item, date: record.date });
+  }
+  await transactionDone(tx);
+}
+
+export async function deleteIncomeAndImport(id: string): Promise<void> {
+  const db = await openDatabase();
+  const tx = db.transaction(["incomes", "imports"], "readwrite");
+  tx.objectStore("incomes").delete(id);
+  const imports = tx.objectStore("imports");
+  const all = await requestResult(imports.getAll()) as ImportRecord[];
+  for (const item of all) if (item.incomeId === id) imports.delete(item.id);
+  await transactionDone(tx);
+}
+
+export async function saveMileageEdit(record: Mileage, previousDate: string): Promise<void> {
+  if (!Number.isFinite(record.kilometers) || record.kilometers <= 0) {
+    throw new Error("Пробег за рабочий день должен быть больше нуля");
+  }
+  const db = await openDatabase();
+  const tx = db.transaction("mileage", "readwrite");
+  const store = tx.objectStore("mileage");
+  if (previousDate !== record.date) store.delete(previousDate);
+  store.put(record);
+  await transactionDone(tx);
+}
+
 export async function addDailyIncome(record: DailyIncome): Promise<void> {
   const db = await openDatabase();
   const tx = db.transaction("incomes", "readwrite");
