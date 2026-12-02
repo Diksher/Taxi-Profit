@@ -86,3 +86,19 @@ export async function saveDailyMileage(date: string, kilometers: number): Promis
 export async function getExpenseCategories(): Promise<CategoryRecord[]> {
   return getAll<CategoryRecord>("categories");
 }
+
+export async function getExpenseRecords(): Promise<Expense[]> {
+  return getAll<Expense>("expenses");
+}
+
+export async function getIncomeRecords(): Promise<DailyIncome[]> {
+  return getAll<DailyIncome>("incomes");
+}
+
+export async function getMileageRecords(): Promise<Mileage[]> {
+  return getAll<Mileage>("mileage");
+}
+
+export async function getPayoutRecords(): Promise<Payout[]> {
+  return getAll<Payout>("payouts");
+}
