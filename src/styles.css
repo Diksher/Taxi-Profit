@@ -20,3 +20,12 @@
 .crop-actions .secondary-button{background:#293943;color:#e5ecee}
 .text-button{display:block;width:100%;margin-top:8px;background:transparent;color:#aab8bd}
 .crop-card>p{margin-top:0}
+
+.date-picker-card{margin:-5px 0 14px;padding:13px;border:1px solid #2b3942;border-radius:16px;background:#19252e}
+.date-shortcuts{display:grid;grid-template-columns:42px 1fr 1fr 42px;gap:7px}
+.date-shortcuts button{min-height:38px;border:1px solid #34434c;border-radius:10px;background:#111b22;color:#e8eff1;font:inherit;font-size:12px}
+.date-shortcuts button.selected{background:#c5ff83;color:#182315;border-color:#c5ff83;font-weight:800}
+.date-input-label{display:grid;gap:6px;margin-top:11px;color:#9eadae;font-size:11px}
+.date-input-label input{width:100%;min-height:42px;padding:8px 11px;border:1px solid #3a4b55;border-radius:10px;background:#111b22;color:#f4f7f8;font:inherit;font-size:14px;color-scheme:dark}
+.selected-date-label{display:block;margin-top:10px;font-size:13px;color:#c5ff83;text-transform:capitalize}
+.no-report{margin:12px 0;padding:12px;border:1px solid #5b4b2d;border-radius:12px;background:#2b261d}

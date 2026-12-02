@@ -59,7 +59,7 @@ async function prepareImport(file: File, target: HTMLElement, index: number, tot
 function renderReview(
   target: HTMLElement,
   prepared: PreparedImport,
-  onFinished: () => void,
+  onFinished: (savedDate?: string) => void,
 ): void {
   const { file, parsed, sha256, fingerprint } = prepared;
   target.innerHTML = `
@@ -125,7 +125,7 @@ function renderReview(
           note: String(data.get("comment") ?? ""),
         };
         await confirmImportedReport(income, importRecord);
-        onFinished();
+        onFinished(date);
       } catch (cause) {
         if (error) error.textContent = cause instanceof Error ? cause.message : "Не удалось сохранить отчёт";
         if (submit) submit.disabled = false;
@@ -160,6 +160,7 @@ export async function mountImportScreen(target: HTMLElement): Promise<void> {
 }
 
 async function processBatch(files: File[], target: HTMLElement): Promise<void> {
+  let lastSavedDate: string | undefined;
   for (let index = 0; index < files.length; index += 1) {
     const file = files[index];
     try {
@@ -173,7 +174,8 @@ async function processBatch(files: File[], target: HTMLElement): Promise<void> {
         await new Promise<void>((resolve) => target.querySelector("[data-next]")?.addEventListener("click", () => resolve(), { once: true }));
         continue;
       }
-      await new Promise<void>((resolve) => renderReview(target, prepared, resolve));
+      const savedDate = await new Promise<string | undefined>((resolve) => renderReview(target, prepared, resolve));
+      if (savedDate) lastSavedDate = savedDate;
       await showHistory(target);
     } catch (error) {
       target.innerHTML = `
@@ -183,4 +185,5 @@ async function processBatch(files: File[], target: HTMLElement): Promise<void> {
     }
   }
   await mountImportScreen(target);
+  if (lastSavedDate) window.dispatchEvent(new CustomEvent("taxi-profit:report-saved", { detail: { date: lastSavedDate } }));
 }

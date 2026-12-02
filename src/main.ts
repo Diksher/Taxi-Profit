@@ -6,6 +6,7 @@ import { downloadCsvReport } from "./database/csv";
 import { mountImportScreen } from "./import/controller";
 
 const today = localDateKey() as DateKey;
+let selectedDashboardDate: DateKey = today;
 const sections = [
   { id: "home", label: "Главная", icon: "⌂" },
   { id: "import", label: "Импорт", icon: "▧" },
@@ -53,42 +54,55 @@ async function renderDashboard(): Promise<void> {
   const target = app!.querySelector<HTMLElement>("#screen-content");
   if (!target) return;
   target.innerHTML = '<p class="muted">Загружаем данные с устройства…</p>';
-
   try {
-    const summary = await getFinanceSummary({ from: today, to: today });
+    const selectedDate = selectedDashboardDate;
+    const [summary, incomes] = await Promise.all([
+      getFinanceSummary({ from: selectedDate, to: selectedDate }), getIncomeRecords(),
+    ]);
+    const hasReport = incomes.some(item => item.date === selectedDate);
+    const dateLabel = new Date(selectedDate + "T12:00:00").toLocaleDateString("ru-RU", {day:"numeric",month:"long",year:"numeric"});
+    const yesterday = dateKeyOf(shiftDate(new Date(selectedDate + "T12:00:00"), -1));
+    const tomorrow = dateKeyOf(shiftDate(new Date(selectedDate + "T12:00:00"), 1));
+    const priorDay = dateKeyOf(shiftDate(new Date(today + "T12:00:00"), -1));
     target.innerHTML = `
-      <p class="eyebrow">ФИНАНСЫ ЗА СЕГОДНЯ</p>
-      <h1>Чистая прибыль</h1>
-      <section class="profit-card">
-        <span class="muted">Сегодня</span>
-        <strong class="profit-value">${formatBYN(summary.profitMinor)}</strong>
-        <span class="muted">После аренды и всех расходов</span>
+      <p class="eyebrow">ФИНАНСЫ ЗА ВЫБРАННУЮ ДАТУ</p><h1>Чистая прибыль</h1>
+      <section class="date-picker-card">
+        <div class="date-shortcuts">
+          <button type="button" data-date="${yesterday}" aria-label="Предыдущий день">‹</button>
+          <button type="button" data-date="${today}" class="${selectedDate===today?"selected":""}">Сегодня</button>
+          <button type="button" data-date="${priorDay}" class="${selectedDate===priorDay?"selected":""}">Вчера</button>
+          <button type="button" data-date="${tomorrow}" aria-label="Следующий день">›</button>
+        </div>
+        <label class="date-input-label">Выбрать дату<input id="dashboard-date" type="date" value="${selectedDate}" max="${today}"></label>
+        <strong class="selected-date-label">${dateLabel}</strong>
       </section>
+      <section class="profit-card"><span class="muted">Прибыль за ${dateLabel}</span><strong class="profit-value">${formatBYN(summary.profitMinor)}</strong><span class="muted">После аренды и всех расходов за выбранный день</span></section>
+      ${hasReport ? "" : '<p class="notice no-report">За эту дату отчёт ещё не добавлен. Если ты не работал, это нормально — выбери другой день.</p>'}
       <div class="section-heading"><h2>Быстрые действия</h2></div>
       <div class="action-grid">
-        <button data-action="import"><b>＋</b><span>Скриншот</span></button>
-        <button data-action="expense"><b>−</b><span>Расход</span></button>
-        <button data-action="income"><b>↗</b><span>Доход / выплата</span></button>
-        <button data-action="mileage"><b>⌁</b><span>Пробег</span></button>
+        <button data-action="import"><b>＋</b><span>Скриншот</span></button><button data-action="expense"><b>−</b><span>Расход</span></button>
+        <button data-action="income"><b>↗</b><span>Доход / выплата</span></button><button data-action="mileage"><b>⌁</b><span>Пробег</span></button>
       </div>
-      <div class="section-heading"><h2>Показатели</h2><span class="muted">BYN</span></div>
+      <div class="section-heading"><h2>Показатели за день</h2><span class="muted">BYN</span></div>
       <div class="metrics-grid">
         <article><span>Начисленный доход</span><strong>${formatBYN(summary.incomeMinor)}</strong></article>
         <article><span>Расходы с арендой</span><strong>${formatBYN(summary.expensesMinor)}</strong></article>
         <article><span>Пробег</span><strong>${summary.kilometers.toLocaleString("ru-RU")} км</strong></article>
-        <article><span>Прибыль на 1 км</span><strong>${summary.profitPerKm === null ? "—" : formatBYN(Math.round(summary.profitPerKm * 100))}</strong></article>
+        <article><span>Прибыль на 1 км</span><strong>${summary.profitPerKm===null?"—":formatBYN(Math.round(summary.profitPerKm*100))}</strong></article>
       </div>
-      <p class="notice">Данные хранятся на этом устройстве. Пока записей нет — показатели равны нулю.</p>
-    `;
-    target.querySelectorAll<HTMLButtonElement>("[data-action]").forEach((button) => {
-      button.addEventListener("click", () => { void openQuickEntry(button.dataset.action ?? ""); });
+      <p class="notice">Баланс карты в настройках остаётся общим текущим балансом и не меняется при выборе даты.</p>`;
+    target.querySelectorAll<HTMLButtonElement>("[data-date]").forEach(button=>button.addEventListener("click",()=>{
+      selectedDashboardDate=button.dataset.date as DateKey; void renderDashboard();
+    }));
+    target.querySelector<HTMLInputElement>("#dashboard-date")?.addEventListener("change",event=>{
+      const value=(event.currentTarget as HTMLInputElement).value;
+      if(value){selectedDashboardDate=value as DateKey;void renderDashboard();}
     });
-  } catch (error) {
-    target.innerHTML = `<section class="empty-state"><strong>Не удалось открыть локальные данные</strong><p>${error instanceof Error ? error.message : "Неизвестная ошибка"}</p></section>`;
+    target.querySelectorAll<HTMLButtonElement>("[data-action]").forEach(button=>button.addEventListener("click",()=>{void openQuickEntry(button.dataset.action??"");}));
+  } catch(error) {
+    target.innerHTML=`<section class="empty-state"><strong>Не удалось открыть локальные данные</strong><p>${error instanceof Error?error.message:"Неизвестная ошибка"}</p></section>`;
   }
 }
-
-
 
 async function renderExpensesScreen(): Promise<void> {
   const target = app!.querySelector<HTMLElement>("#screen-content");
@@ -391,6 +405,12 @@ async function openQuickEntry(action: string): Promise<void> {
     })();
   });
 }
+
+window.addEventListener("taxi-profit:report-saved", event => {
+  const detail=(event as CustomEvent<{date:string}>).detail;
+  if(detail?.date) selectedDashboardDate=detail.date as DateKey;
+  app!.querySelector<HTMLButtonElement>('[data-section="home"]')?.click();
+});
 
 renderShell('<p class="muted">Запуск Taxi Profit…</p>');
 void renderDashboard();
