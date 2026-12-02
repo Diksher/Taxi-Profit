@@ -2,6 +2,7 @@ import "./styles.css";
 import { formatBYN, type DateKey } from "./core/finance";
 import { addExpense, addManualIncome, addPayout, getExpenseCategories, getExpenseRecords, getFinanceSummary, getIncomeRecords, getMileageRecords, localDateKey, saveDailyMileage } from "./app/data";
 import { downloadBackup, restoreBackupFile } from "./database/backup";
+import { downloadCsvReport } from "./database/csv";
 
 const today = localDateKey() as DateKey;
 const sections = [
@@ -156,9 +157,10 @@ async function renderStatsScreen(range: "today" | "week" | "month" = "week"): Pr
       <article><span>Среднее за смену</span><strong>${summary.averageProfitPerWorkingDayMinor===null?"—":formatBYN(summary.averageProfitPerWorkingDayMinor)}</strong></article>
     </div>
     <p class="notice">Среднее за календарный день учитывает выходные. Среднее за смену считается по дням с доходом.</p>
-    <button class="primary-button export-csv" data-export="csv">Экспорт CSV — добавим следующим шагом</button>
+    <button class="primary-button export-csv" data-export="csv">Скачать отчёт CSV</button>
   `;
   target.querySelectorAll<HTMLButtonElement>("[data-period]").forEach(button=>button.addEventListener("click",()=>void renderStatsScreen(button.dataset.period as "today"|"week"|"month")));
+  target.querySelector('[data-export="csv"]')?.addEventListener("click",()=>void downloadCsvReport(start,end));
 }
 
 function renderSettingsScreen(): void {
@@ -174,7 +176,7 @@ function renderSettingsScreen(): void {
   target.querySelector<HTMLInputElement>('[data-backup="restore"]')?.addEventListener("change",event=>{
     const file=(event.currentTarget as HTMLInputElement).files?.[0];
     if(!file) return;
-    void restoreBackupFile(file).then(()=>{window.alert("Резервная копия восстановлена.");void renderDashboard();}).catch(error=>window.alert(error instanceof Error?error.message:"Не удалось восстановить копию"));
+    void restoreBackupFile(file).then(()=>{window.alert("Резервная копия восстановлена.");renderSettingsScreen();}).catch(error=>window.alert(error instanceof Error?error.message:"Не удалось восстановить копию"));
   });
 }
 
