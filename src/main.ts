@@ -202,20 +202,20 @@ async function renderSettingsScreen(): Promise<void> {
     </section>
     <section class="settings-card"><h2>Баланс карты</h2>
       <p>Укажи фактическую сумму на карте и дату, с которой начинаем учёт. Затем баланс меняется автоматически: поступления картой минус комиссия сервиса и комиссия парка.</p>
-      <div class="profit-card"><span class="muted">Текущий расчётный баланс</span><strong class="profit-value">\${formatBYN(cardBalance.balanceMinor)}</strong><span class="muted">Начальный остаток: \${formatBYN(cardBalance.initialBalanceMinor)} · с \${cardBalance.startDate}</span></div>
+      <div class="profit-card"><span class="muted">Текущий расчётный баланс</span><strong class="profit-value">${formatBYN(cardBalance.balanceMinor)}</strong><span class="muted">Начальный остаток: ${formatBYN(cardBalance.initialBalanceMinor)} · с ${cardBalance.startDate}</span></div>
       <form id="card-balance-form" class="settings-form">
-        <label>Сумма на карте на начало учёта, BYN<input name="initialBalance" inputmode="decimal" value="\${(cardBalance.initialBalanceMinor/100).toFixed(2).replace(".",",")}" required></label>
-        <label>Дата начала учёта<input name="startDate" type="date" value="\${cardBalance.startDate}" required></label>
+        <label>Сумма на карте на начало учёта, BYN<input name="initialBalance" inputmode="decimal" value="${(cardBalance.initialBalanceMinor/100).toFixed(2).replace(".",",")}" required></label>
+        <label>Дата начала учёта<input name="startDate" type="date" value="${cardBalance.startDate}" required></label>
         <button class="primary-button" type="submit">Сохранить начальный баланс</button>
       </form>
       <h3>Списать с карты вручную</h3>
       <form id="card-withdrawal-form" class="settings-form">
-        <label>Дата списания<input name="date" type="date" value="\${localDateKey()}" required></label>
+        <label>Дата списания<input name="date" type="date" value="${localDateKey()}" required></label>
         <label>Сумма, BYN<input name="amount" inputmode="decimal" placeholder="Например, 390,00" required></label>
         <label>Назначение<input name="comment" maxlength="160" placeholder="Например, аренда автомобиля" required></label>
         <button class="primary-button" type="submit">Списать с баланса</button>
       </form>
-      <div class="record-list">\${cardBalance.withdrawals.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(item=>'<article class="record-row"><div><strong>'+item.comment+'</strong><small>'+item.date+'</small></div><b>−'+formatBYN(item.amountMinor)+'</b></article>').join("") || '<p class="empty-line">Ручных списаний пока нет.</p>'}</div>
+      <div class="record-list">${cardBalance.withdrawals.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(item=>'<article class="record-row"><div><strong>'+item.comment+'</strong><small>'+item.date+'</small></div><b>−'+formatBYN(item.amountMinor)+'</b></article>').join("") || '<p class="empty-line">Ручных списаний пока нет.</p>'}</div>
     </section>
     <section class="settings-card"><h2>Резервная копия</h2><p>Сохраняйте копию всех доходов, расходов, пробега, выплат, категорий и правил аренды в файл JSON.</p><button class="primary-button" data-backup="export">Скачать резервную копию</button><label class="file-button">Восстановить из JSON<input type="file" accept="application/json,.json" data-backup="restore" hidden></label><p class="dialog-hint">Восстановление заменит текущие данные. Перед ним рекомендуется скачать свежую копию.</p></section>
     <section class="settings-card"><h2>Регион и валюта</h2><p>Беларусь · BYN</p><p class="dialog-hint">Данные хранятся локально на этом устройстве.</p></section>
