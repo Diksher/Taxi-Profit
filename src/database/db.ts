@@ -1,0 +1,206 @@
+import type { DailyIncome, Expense, Mileage, Payout, RentRule } from "../core/finance";
+
+export const DB_NAME = "taxi-profit";
+export const DB_VERSION = 1;
+
+export interface ImportRecord {
+  id: string;
+  date: string;
+  source: "yandex_pro";
+  sha256: string;
+  fingerprint: string;
+  status: "pending" | "confirmed" | "rejected" | "duplicate";
+  createdAt: string;
+  incomeId?: string;
+  note?: string;
+}
+
+export interface AppSettingsRecord {
+  key: "main";
+  currency: "BYN";
+  region: string;
+  parkCommissionMode: "included_in_report" | "fixed" | "percent" | "percent_plus_fixed";
+}
+
+export interface CategoryRecord {
+  id: string;
+  name: string;
+  isDefault: boolean;
+  archived?: boolean;
+}
+
+export interface DatabaseSnapshot {
+  incomes: DailyIncome[];
+  expenses: Expense[];
+  mileage: Mileage[];
+  payouts: Payout[];
+  rentRules: RentRule[];
+  imports: ImportRecord[];
+  settings: AppSettingsRecord[];
+  categories: CategoryRecord[];
+}
+
+type StoreName = keyof DatabaseSnapshot;
+
+const STORE_NAMES: StoreName[] = [
+  "incomes", "expenses", "mileage", "payouts",
+  "rentRules", "imports", "settings", "categories",
+];
+
+function requestResult<T>(request: IDBRequest<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error ?? new Error("Ошибка IndexedDB"));
+  });
+}
+
+function transactionDone(transaction: IDBTransaction): Promise<void> {
+  return new Promise((resolve, reject) => {
+    transaction.oncomplete = () => resolve();
+    transaction.onabort = () => reject(transaction.error ?? new Error("Транзакция отменена"));
+    transaction.onerror = () => reject(transaction.error ?? new Error("Ошибка транзакции"));
+  });
+}
+
+let databasePromise: Promise<IDBDatabase> | undefined;
+
+export function openDatabase(): Promise<IDBDatabase> {
+  if (typeof indexedDB === "undefined") {
+    return Promise.reject(new Error("IndexedDB недоступна в этом браузере"));
+  }
+  if (databasePromise) return databasePromise;
+
+  databasePromise = new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
+
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains("incomes")) {
+        const store = db.createObjectStore("incomes", { keyPath: "id" });
+        store.createIndex("date", "date");
+        store.createIndex("dateSource", ["date", "source"]);
+      }
+      if (!db.objectStoreNames.contains("expenses")) {
+        const store = db.createObjectStore("expenses", { keyPath: "id" });
+        store.createIndex("date", "date");
+        store.createIndex("category", "category");
+      }
+      if (!db.objectStoreNames.contains("mileage")) {
+        db.createObjectStore("mileage", { keyPath: "date" });
+      }
+      if (!db.objectStoreNames.contains("payouts")) {
+        const store = db.createObjectStore("payouts", { keyPath: "id" });
+        store.createIndex("date", "date");
+      }
+      if (!db.objectStoreNames.contains("rentRules")) {
+        const store = db.createObjectStore("rentRules", { keyPath: "id" });
+        store.createIndex("effectiveFrom", "effectiveFrom");
+      }
+      if (!db.objectStoreNames.contains("imports")) {
+        const store = db.createObjectStore("imports", { keyPath: "id" });
+        store.createIndex("sha256", "sha256", { unique: true });
+        store.createIndex("fingerprint", "fingerprint", { unique: true });
+        store.createIndex("date", "date");
+      }
+      if (!db.objectStoreNames.contains("settings")) {
+        db.createObjectStore("settings", { keyPath: "key" });
+      }
+      if (!db.objectStoreNames.contains("categories")) {
+        db.createObjectStore("categories", { keyPath: "id" });
+      }
+    };
+
+    request.onsuccess = () => {
+      const db = request.result;
+      db.onversionchange = () => {
+        db.close();
+        databasePromise = undefined;
+      };
+      resolve(db);
+    };
+    request.onerror = () => {
+      databasePromise = undefined;
+      reject(request.error ?? new Error("Не удалось открыть базу данных"));
+    };
+    request.onblocked = () => {
+      reject(new Error("Обновление базы заблокировано другой открытой вкладкой"));
+    };
+  });
+
+  return databasePromise;
+}
+
+export async function getAll<T>(storeName: StoreName): Promise<T[]> {
+  const db = await openDatabase();
+  const tx = db.transaction(storeName, "readonly");
+  const result = await requestResult(tx.objectStore(storeName).getAll()) as T[];
+  await transactionDone(tx);
+  return result;
+}
+
+export async function getById<T>(storeName: StoreName, key: IDBValidKey): Promise<T | undefined> {
+  const db = await openDatabase();
+  const tx = db.transaction(storeName, "readonly");
+  const result = await requestResult(tx.objectStore(storeName).get(key)) as T | undefined;
+  await transactionDone(tx);
+  return result;
+}
+
+export async function putRecord<T>(storeName: StoreName, record: T): Promise<void> {
+  const db = await openDatabase();
+  const tx = db.transaction(storeName, "readwrite");
+  tx.objectStore(storeName).put(record);
+  await transactionDone(tx);
+}
+
+export async function deleteRecord(storeName: StoreName, key: IDBValidKey): Promise<void> {
+  const db = await openDatabase();
+  const tx = db.transaction(storeName, "readwrite");
+  tx.objectStore(storeName).delete(key);
+  await transactionDone(tx);
+}
+
+export async function addDailyIncome(record: DailyIncome): Promise<void> {
+  const db = await openDatabase();
+  const tx = db.transaction("incomes", "readwrite");
+  const store = tx.objectStore("incomes");
+  const existing = await requestResult(store.index("date").getAll(record.date)) as DailyIncome[];
+  if (record.source === "yandex_pro" && existing.some((item) => item.source === "yandex_pro")) {
+    tx.abort();
+    throw new Error("Отчёт Яндекс Про за эту дату уже сохранён. Откройте существующую запись для исправления.");
+  }
+  store.add(record);
+  await transactionDone(tx);
+}
+
+export async function saveMileage(record: Mileage): Promise<void> {
+  if (!Number.isFinite(record.kilometers) || record.kilometers < 0) {
+    throw new Error("Пробег должен быть неотрицательным числом");
+  }
+  await putRecord("mileage", record);
+}
+
+export async function getSnapshot(): Promise<DatabaseSnapshot> {
+  const entries = await Promise.all(STORE_NAMES.map((name) => getAll<DatabaseSnapshot[typeof name][number]>(name)));
+  return Object.fromEntries(STORE_NAMES.map((name, index) => [name, entries[index]])) as DatabaseSnapshot;
+}
+
+export async function replaceSnapshot(snapshot: DatabaseSnapshot): Promise<void> {
+  for (const name of STORE_NAMES) {
+    if (!Array.isArray(snapshot[name])) throw new Error(`В резервной копии отсутствует раздел: ${name}`);
+  }
+  const db = await openDatabase();
+  const tx = db.transaction(STORE_NAMES, "readwrite");
+  for (const name of STORE_NAMES) {
+    const store = tx.objectStore(name);
+    store.clear();
+    for (const record of snapshot[name] as Array<unknown>) store.put(record);
+  }
+  await transactionDone(tx);
+}
+
+export async function clearDatabaseConnection(): Promise<void> {
+  const db = await openDatabase();
+  db.close();
+  databasePromise = undefined;
+}
