@@ -62,6 +62,8 @@ export interface RentRule {
 export interface FinanceSettings {
   rentRules: RentRule[];
   parkCommissionMode: ParkCommissionMode;
+  parkCommissionFixedMinor: number;
+  parkCommissionPercentBps: number;
 }
 
 export interface Period {
@@ -199,15 +201,29 @@ export function calculateSummary(input: {
   }
 
   const rentMinor = calculateRentMinor(period, settings.rentRules, dailyIncome);
+  const parkCommissionFixedMinor = settings.parkCommissionFixedMinor ?? 0;
+  const parkCommissionPercentBps = settings.parkCommissionPercentBps ?? 0;
+  assertMinor(parkCommissionFixedMinor, "Фиксированная комиссия парка");
+  if (!Number.isSafeInteger(parkCommissionPercentBps) || parkCommissionPercentBps < 0) {
+    throw new Error("Процент комиссии парка должен быть неотрицательным целым числом");
+  }
+  const calculatedParkCommissionMinor = settings.parkCommissionMode === "included_in_report" ? 0 :
+    periodIncomes.filter((item) => item.source === "yandex_pro").reduce((sum, item) => {
+      const percentPart = Math.round(item.passengerPaymentsMinor * parkCommissionPercentBps / 10_000);
+      const fixedPart = settings.parkCommissionMode === "fixed" || settings.parkCommissionMode === "percent_plus_fixed"
+        ? parkCommissionFixedMinor : 0;
+      const variablePart = settings.parkCommissionMode === "percent" || settings.parkCommissionMode === "percent_plus_fixed"
+        ? percentPart : 0;
+      return sum + fixedPart + variablePart;
+    }, 0);
   const periodExpenses = expenses.filter((item) =>
-    inPeriod(item.date, period) &&
-    !(item.category === "park_commission" && settings.parkCommissionMode === "included_in_report"),
+    inPeriod(item.date, period) && item.category !== "park_commission",
   );
   const ordinaryExpensesMinor = periodExpenses.reduce((sum, item) => {
     assertMinor(item.amountMinor, "Расход");
     return sum + item.amountMinor;
   }, 0);
-  const expensesMinor = ordinaryExpensesMinor + rentMinor;
+  const expensesMinor = ordinaryExpensesMinor + rentMinor + calculatedParkCommissionMinor;
   const profitMinor = incomeMinor - expensesMinor;
 
   const kilometers = mileage
