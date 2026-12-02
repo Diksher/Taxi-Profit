@@ -195,6 +195,28 @@ export async function addDailyIncome(record: DailyIncome): Promise<void> {
   await transactionDone(tx);
 }
 
+export async function confirmImportedReport(
+  income: DailyIncome,
+  importRecord: ImportRecord,
+): Promise<void> {
+  const db = await openDatabase();
+  const tx = db.transaction(["incomes", "imports"], "readwrite");
+  const incomes = tx.objectStore("incomes");
+  const imports = tx.objectStore("imports");
+  const [sameDate, sameHash, sameFingerprint] = await Promise.all([
+    requestResult(incomes.index("dateSource").get([income.date, "yandex_pro"])),
+    requestResult(imports.index("sha256").get(importRecord.sha256)),
+    requestResult(imports.index("fingerprint").get(importRecord.fingerprint)),
+  ]);
+  if (sameDate || sameHash || sameFingerprint) {
+    tx.abort();
+    throw new Error("Дубликат: дневной отчёт или скриншот уже сохранён");
+  }
+  incomes.add(income);
+  imports.add(importRecord);
+  await transactionDone(tx);
+}
+
 export async function addImportRecord(record: ImportRecord): Promise<void> {
   const db = await openDatabase();
   const tx = db.transaction("imports", "readwrite");
