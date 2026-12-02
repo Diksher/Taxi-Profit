@@ -338,7 +338,7 @@ async function openQuickEntry(action: string): Promise<void> {
       <label>Комментарий<input name="comment" maxlength="160" placeholder="Необязательно"></label>`;
   } else if (action === "mileage") {
     fields = `
-      <label>Дата<input name="date" type="date" value="${date}" required></label>
+      <label>Дата<input name="date" type="date" value="${selectedDashboardDate}" max="${date}" required></label>
       <label>Пробег за день, км<input name="kilometers" inputmode="decimal" placeholder="Например, 185,5" required></label>`;
   } else {
     fields = `
