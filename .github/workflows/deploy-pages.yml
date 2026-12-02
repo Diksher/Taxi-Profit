@@ -1,4 +1,4 @@
-# Build, test, and publish Taxi Profit to GitHub Pages with the mobile dashboard assets.
+# Build, test, and publish Taxi Profit to GitHub Pages with balanced mobile navigation.
 name: Deploy Taxi Profit to GitHub Pages
 
 on:
