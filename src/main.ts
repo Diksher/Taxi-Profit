@@ -1,6 +1,6 @@
 import "./styles.css";
 import { formatBYN, type DateKey } from "./core/finance";
-import { addExpense, addManualIncome, addPayout, getAppSettings, getExpenseCategories, getExpenseRecords, getFinanceSummary, getIncomeRecords, getMileageRecords, getRentRules, localDateKey, saveAppSettings, saveDailyMileage, saveRentRule } from "./app/data";
+import { addExpense, addManualIncome, addPayout, getAppSettings, getExpenseCategories, getExpenseRecords, getFinanceSummary, getIncomeRecords, getMileageRecords, getRentRules, localDateKey, saveAppSettings, saveDailyMileage, saveRentRule, getCardBalance, saveInitialCardBalance, addCardWithdrawal } from "./app/data";
 import { downloadBackup, restoreBackupFile } from "./database/backup";
 import { downloadCsvReport } from "./database/csv";
 import { mountImportScreen } from "./import/controller";
@@ -167,7 +167,7 @@ async function renderStatsScreen(range: "today" | "week" | "month" = "week"): Pr
 async function renderSettingsScreen(): Promise<void> {
   const target = app!.querySelector<HTMLElement>("#screen-content");
   if (!target) return;
-  const [settings, rentRules] = await Promise.all([getAppSettings(), getRentRules()]);
+  const [settings, rentRules, cardBalance] = await Promise.all([getAppSettings(), getRentRules(), getCardBalance()]);
   const mode = settings?.parkCommissionMode ?? "included_in_report";
   const sortedRules = rentRules.slice().sort((a,b)=>b.effectiveFrom.localeCompare(a.effectiveFrom));
   target.innerHTML = `
@@ -200,9 +200,46 @@ async function renderSettingsScreen(): Promise<void> {
         <button class="primary-button" type="submit">Сохранить комиссию</button>
       </form>
     </section>
+    <section class="settings-card"><h2>Баланс карты</h2>
+      <p>Укажи фактическую сумму на карте и дату, с которой начинаем учёт. Затем баланс меняется автоматически: поступления картой минус комиссия сервиса и комиссия парка.</p>
+      <div class="profit-card"><span class="muted">Текущий расчётный баланс</span><strong class="profit-value">\${formatBYN(cardBalance.balanceMinor)}</strong><span class="muted">Начальный остаток: \${formatBYN(cardBalance.initialBalanceMinor)} · с \${cardBalance.startDate}</span></div>
+      <form id="card-balance-form" class="settings-form">
+        <label>Сумма на карте на начало учёта, BYN<input name="initialBalance" inputmode="decimal" value="\${(cardBalance.initialBalanceMinor/100).toFixed(2).replace(".",",")}" required></label>
+        <label>Дата начала учёта<input name="startDate" type="date" value="\${cardBalance.startDate}" required></label>
+        <button class="primary-button" type="submit">Сохранить начальный баланс</button>
+      </form>
+      <h3>Списать с карты вручную</h3>
+      <form id="card-withdrawal-form" class="settings-form">
+        <label>Дата списания<input name="date" type="date" value="\${localDateKey()}" required></label>
+        <label>Сумма, BYN<input name="amount" inputmode="decimal" placeholder="Например, 390,00" required></label>
+        <label>Назначение<input name="comment" maxlength="160" placeholder="Например, аренда автомобиля" required></label>
+        <button class="primary-button" type="submit">Списать с баланса</button>
+      </form>
+      <div class="record-list">\${cardBalance.withdrawals.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(item=>'<article class="record-row"><div><strong>'+item.comment+'</strong><small>'+item.date+'</small></div><b>−'+formatBYN(item.amountMinor)+'</b></article>').join("") || '<p class="empty-line">Ручных списаний пока нет.</p>'}</div>
+    </section>
     <section class="settings-card"><h2>Резервная копия</h2><p>Сохраняйте копию всех доходов, расходов, пробега, выплат, категорий и правил аренды в файл JSON.</p><button class="primary-button" data-backup="export">Скачать резервную копию</button><label class="file-button">Восстановить из JSON<input type="file" accept="application/json,.json" data-backup="restore" hidden></label><p class="dialog-hint">Восстановление заменит текущие данные. Перед ним рекомендуется скачать свежую копию.</p></section>
     <section class="settings-card"><h2>Регион и валюта</h2><p>Беларусь · BYN</p><p class="dialog-hint">Данные хранятся локально на этом устройстве.</p></section>
   `;
+  target.querySelector<HTMLFormElement>("#card-balance-form")?.addEventListener("submit",event=>{
+    event.preventDefault();
+    const data=new FormData(event.currentTarget as HTMLFormElement);
+    try {
+      const amount=moneyToMinor(String(data.get("initialBalance")??""));
+      const startDate=String(data.get("startDate")??"");
+      void saveInitialCardBalance(amount,startDate).then(()=>{window.alert("Начальный баланс карты сохранён.");void renderSettingsScreen();}).catch(error=>window.alert(error instanceof Error?error.message:"Не удалось сохранить баланс"));
+    } catch(error) { window.alert(error instanceof Error?error.message:"Проверьте сумму"); }
+  });
+  target.querySelector<HTMLFormElement>("#card-withdrawal-form")?.addEventListener("submit",event=>{
+    event.preventDefault();
+    const data=new FormData(event.currentTarget as HTMLFormElement);
+    try {
+      const amountMinor=moneyToMinor(String(data.get("amount")??""));
+      const date=String(data.get("date")??"");
+      const comment=String(data.get("comment")??"").trim();
+      if(!comment) throw new Error("Укажите назначение списания");
+      void addCardWithdrawal({date,amountMinor,comment}).then(()=>{window.alert("Списание с карты сохранено.");void renderSettingsScreen();}).catch(error=>window.alert(error instanceof Error?error.message:"Не удалось сохранить списание"));
+    } catch(error) { window.alert(error instanceof Error?error.message:"Проверьте сумму"); }
+  });
   target.querySelector('[data-backup="export"]')?.addEventListener("click",()=>void downloadBackup());
   target.querySelector<HTMLInputElement>('[data-backup="restore"]')?.addEventListener("change",event=>{
     const file=(event.currentTarget as HTMLInputElement).files?.[0];
