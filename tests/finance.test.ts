@@ -105,7 +105,7 @@ describe("Taxi Profit financial core", () => {
         rentRules: [{ id: "rent-rule", effectiveFrom: "2026-11-01", mode: "weekly", amountMinor: 39000, percentBps: 0 }],
       },
     });
-    expect(result.rentMinor).toBe(39000 / 7);
+    expect(result.rentMinor).toBe(Math.round(39000 / 7));
     expect(result.expensesMinor).toBe(Math.round(39000 / 7));
   });
 
