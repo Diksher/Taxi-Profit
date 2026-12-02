@@ -103,22 +103,16 @@ export function openDatabase(): Promise<IDBDatabase> {
         store.createIndex("date", "date");
       }
       if (!db.objectStoreNames.contains("settings")) {
-        db.createObjectStore("settings", { keyPath: "key" });
-      }
-      if (!db.objectStoreNames.contains("categories")) {
-        db.createObjectStore("categories", { keyPath: "id" });
-      }
-
-      const tx = request.transaction;
-      if (tx) {
-        const settingsStore = tx.objectStore("settings");
-        settingsStore.put({
+        const store = db.createObjectStore("settings", { keyPath: "key" });
+        store.put({
           key: "main",
           currency: "BYN",
           region: "BY",
           parkCommissionMode: "included_in_report",
         } satisfies AppSettingsRecord);
-        const categoryStore = tx.objectStore("categories");
+      }
+      if (!db.objectStoreNames.contains("categories")) {
+        const store = db.createObjectStore("categories", { keyPath: "id" });
         const defaults: CategoryRecord[] = [
           { id: "rent", name: "Аренда автомобиля", isDefault: true },
           { id: "fuel", name: "Топливо", isDefault: true },
@@ -130,7 +124,7 @@ export function openDatabase(): Promise<IDBDatabase> {
           { id: "parking", name: "Парковка", isDefault: true },
           { id: "other", name: "Прочие расходы", isDefault: true },
         ];
-        for (const category of defaults) categoryStore.put(category);
+        for (const category of defaults) store.put(category);
       }
     };
 
