@@ -270,6 +270,27 @@ export async function getSnapshot(): Promise<DatabaseSnapshot> {
   return { incomes, expenses, mileage, payouts, rentRules, imports, settings, categories, cardOperations };
 }
 
+
+export async function resetAllData(): Promise<void> {
+  const db = await openDatabase();
+  const tx = db.transaction(STORE_NAMES, "readwrite");
+  for (const name of STORE_NAMES) tx.objectStore(name).clear();
+  tx.objectStore("settings").put({ key: "main", currency: "BYN", region: "BY", parkCommissionMode: "included_in_report", parkCommissionFixedMinor: 0, parkCommissionPercentBps: 0 } satisfies AppSettingsRecord);
+  const defaults: CategoryRecord[] = [
+    { id: "rent", name: "Аренда автомобиля", isDefault: true },
+    { id: "fuel", name: "Топливо", isDefault: true },
+    { id: "wash", name: "Мойка", isDefault: true },
+    { id: "fleet_extra", name: "Доп. платежи таксопарка", isDefault: true },
+    { id: "park_commission", name: "Комиссия таксопарка", isDefault: true },
+    { id: "fines", name: "Штрафы", isDefault: true },
+    { id: "repair", name: "Ремонт", isDefault: true },
+    { id: "parking", name: "Парковка", isDefault: true },
+    { id: "other", name: "Прочие расходы", isDefault: true },
+  ];
+  for (const category of defaults) tx.objectStore("categories").put(category);
+  await transactionDone(tx);
+}
+
 export async function replaceSnapshot(snapshot: DatabaseSnapshot): Promise<void> {
   for (const name of STORE_NAMES) {
     if (!Array.isArray(snapshot[name])) throw new Error(`В резервной копии отсутствует раздел: ${name}`);
