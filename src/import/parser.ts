@@ -8,10 +8,11 @@ const MONTHS: Record<string, number> = { января:1, февраля:2, ма�
 const MONTH_PATTERN = Object.keys(MONTHS).join("|");
 const MONEY_PATTERN = "([−–-]?\\s*\\d+(?:[ \\u00a0]\\d{3})*(?:[.,]\\d{1,2})?)";
 const LABELS = [
-  /(?:картой|по\s+карте|безнал(?:ичн\w*)?)/i,
+  /(?:картой|по\\s+карте|безнал(?:ичн\\w*)?)/i,
   /наличн(?:ыми|ые|ым)?/i,
-  /комисси[яи]\s+сервиса/i,
-  /комисси[яи]\s+(?:партн[её]ра|парка)|комисси[яи]\s+парт/i,
+  /комисси[яи]\\s+сервиса/i,
+  /доп\\.?\\s*услуг[а-яё]*/i,
+  /комисси[яи]\\s+(?:партн[её]ра|парка)|комисси[яи]\\s+парт/i,
 ];
 function toDateKey(year:number, month:number, day:number):DateKey|null {
   const d = new Date(Date.UTC(year,month-1,day));
@@ -29,8 +30,8 @@ function parseDate(text:string):DateKey|null {
   return numeric ? toDateKey(Number(numeric[3]),Number(numeric[2]),Number(numeric[1])) : null;
 }
 function parseAmount(value:string):number|null {
-  const n=value.replace(/[−–]/g,"-").replace(/[ \u00a0]/g,"").replace(",",".");
-  const amount=Number(n.replace(/^-/,""));
+  const n=value.replace(/[−–]/g,"-").replace(/[ \\u00a0]/g,"").replace(/[Оо]/g,"0").replace(",",".");
+  const amount=Number(n.replace(/^-/, ""));
   return Number.isFinite(amount)?Math.round(amount*100):null;
 }
 function moneyFor(rawText:string,label:RegExp):number|null {
@@ -45,9 +46,13 @@ function moneyFor(rawText:string,label:RegExp):number|null {
 }
 export function parseYandexReport(rawText:string,confidence:number):ParsedYandexReport {
   const cashMinor=moneyFor(rawText,/наличн(?:ыми|ые|ым)?/i);
-  const cardMinor=moneyFor(rawText,/(?:картой|по\s+карте|безнал(?:ичн\w*)?)/i);
-  const serviceCommissionMinor=moneyFor(rawText,/комисси[яи]\s+сервиса/i);
-  const parkCommissionMinor=moneyFor(rawText,/комисси[яи]\s+(?:партн[её]ра|парка)|комисси[яи]\s+парт/i);
+  const cardMinor=moneyFor(rawText,/(?:картой|по\\s+карте|безнал(?:ичн\\w*)?)/i);
+  const baseServiceCommissionMinor=moneyFor(rawText,/комисси[яи]\\s+сервиса/i);
+  const additionalServicesMinor=moneyFor(rawText,/доп\\.?\\s*услуг[а-яё]*/i);
+  const serviceCommissionMinor=baseServiceCommissionMinor===null
+    ? additionalServicesMinor
+    : baseServiceCommissionMinor+(additionalServicesMinor??0);
+  const parkCommissionMinor=moneyFor(rawText,/комисси[яи]\\s+(?:партн[её]ра|парка)|комисси[яи]\\s+парт/i);
   const calculatedIncome = cashMinor!==null && cardMinor!==null && serviceCommissionMinor!==null && parkCommissionMinor!==null
     ? cashMinor + cardMinor - serviceCommissionMinor - parkCommissionMinor
     : null;

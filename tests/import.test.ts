@@ -59,4 +59,21 @@ describe("Yandex Pro screenshot parser", () => {
     expect(parsed.cashMinor).toBeNull();
     expect(parsed.cardMinor).toBeNull();
   });
+
+  it("adds additional services to the service commission and normalizes OCR zero", () => {
+    const text = "28 ноября - 10 заказов\\n66,94 BYN\\nКартой · 49,7 BYN Наличными · 50,8 BYN\\nКомиссия сервиса · 14,35 BYN\\nДоп. услуги · -О,88 BYN\\nКомиссии партнёра · -18,33 BYN";
+    const parsed = parseYandexReport(text, 91);
+    expect(parsed.date).toBe(new Date().getFullYear() + "-11-28");
+    expect(parsed.cardMinor).toBe(4970);
+    expect(parsed.cashMinor).toBe(5080);
+    expect(parsed.serviceCommissionMinor).toBe(1523);
+    expect(parsed.parkCommissionMinor).toBe(1833);
+    expect(parsed.accruedIncomeMinor).toBe(6694);
+  });
+
+  it("uses additional services as service commission when the main commission line is absent", () => {
+    const parsed = parseYandexReport("Доп. услуги · -0,88 BYN", 80);
+    expect(parsed.serviceCommissionMinor).toBe(88);
+  });
+
 });
