@@ -14,7 +14,7 @@ import {
 
 const emptySnapshot: DatabaseSnapshot = {
   incomes: [], expenses: [], mileage: [], payouts: [],
-  rentRules: [], imports: [], settings: [], categories: [],
+  rentRules: [], imports: [], settings: [], categories: [], cardOperations: [],
 };
 
 beforeEach(async () => {
@@ -23,7 +23,7 @@ beforeEach(async () => {
     ["incomes", "expenses", "mileage", "payouts", "rentRules", "imports", "settings", "categories", "cardOperations"],
     "readwrite",
   );
-  for (const name of ["incomes", "expenses", "mileage", "payouts", "rentRules", "imports", "settings", "categories"]) {
+  for (const name of ["incomes", "expenses", "mileage", "payouts", "rentRules", "imports", "settings", "categories", "cardOperations"]) {
     tx.objectStore(name).clear();
   }
   await new Promise<void>((resolve, reject) => {
