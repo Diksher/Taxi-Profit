@@ -48,5 +48,6 @@ export async function restoreBackupFile(file: File): Promise<void> {
     if (!Array.isArray(backup.data[key])) throw new Error(`В резервной копии повреждён раздел: ${key}`);
   }
 
-  const migrated = { ...backup.data, cardOperations: Array.isArray((backup.data as DatabaseSnapshot).cardOperations) ? (backup.data as DatabaseSnapshot).cardOperations : [] };\n  await replaceSnapshot(migrated);
+  const migrated = { ...backup.data, cardOperations: Array.isArray((backup.data as DatabaseSnapshot).cardOperations) ? (backup.data as DatabaseSnapshot).cardOperations : [] };
+  await replaceSnapshot(migrated);
 }
