@@ -44,14 +44,14 @@ function moneyFromLine(lines: string[], label: RegExp): number | null {
   if (index < 0) return null;
   const candidates = [lines[index], lines[index + 1] ?? ""];
   for (const candidate of candidates) {
-    const match = candidate.match(/[−–-]?\s*(\d[\d\s]*(?:[.,]\d{1,2})?)/);
+    const matches = Array.from(candidate.matchAll(/[−–-]?\\s*(\\d+(?:[ \\u00a0]\\d{3})*(?:[.,]\\d{1,2})?)/g));
+    const match = matches[matches.length - 1];
     if (!match) continue;
-    const value = Number(match[1].replace(/\s/g, "").replace(",", "."));
+    const value = Number(match[1].replace(/[ \\u00a0]/g, "").replace(",", "."));
     if (Number.isFinite(value)) return Math.round(Math.abs(value) * 100);
   }
   return null;
 }
-
 export function parseYandexReport(rawText: string, confidence: number): ParsedYandexReport {
   const lines = rawText.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
   return {
