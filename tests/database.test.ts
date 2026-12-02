@@ -20,7 +20,7 @@ const emptySnapshot: DatabaseSnapshot = {
 beforeEach(async () => {
   const db = await openDatabase();
   const tx = db.transaction(
-    ["incomes", "expenses", "mileage", "payouts", "rentRules", "imports", "settings", "categories"],
+    ["incomes", "expenses", "mileage", "payouts", "rentRules", "imports", "settings", "categories", "cardOperations"],
     "readwrite",
   );
   for (const name of ["incomes", "expenses", "mileage", "payouts", "rentRules", "imports", "settings", "categories"]) {
