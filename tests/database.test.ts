@@ -2,6 +2,7 @@ import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   addDailyIncome,
+  addImportRecord,
   getAll,
   openDatabase,
   putRecord,
