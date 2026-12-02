@@ -94,7 +94,7 @@ async function renderDashboard(): Promise<void> {
       <div class="metrics-grid">
         <article><span>Начисленный доход</span><strong>${formatBYN(summary.incomeMinor)}</strong></article>
         <article><span>Расходы с арендой</span><strong>${formatBYN(summary.expensesMinor)}</strong></article>
-        <article><span>Пробег</span><strong>${summary.kilometers.toLocaleString("ru-RU")} км</strong></article>
+        <article><span>Пробег · обязательно</span><strong>${summary.kilometers.toLocaleString("ru-RU")} км</strong></article>
         <article><span>Прибыль на 1 км</span><strong>${summary.profitPerKm===null?"—":formatBYN(Math.round(summary.profitPerKm*100))}</strong></article>
       </div>
       <p class="notice">Баланс карты в настройках остаётся общим текущим балансом и не меняется при выборе даты.</p>`;
@@ -320,7 +320,9 @@ async function openQuickEntry(action: string): Promise<void> {
   const target = app!.querySelector<HTMLElement>("#screen-content");
   if (!target) return;
   if (action === "import") {
-    window.alert("Импорт скриншотов подключим следующим этапом. Сейчас можно проверить финансовый учёт.");
+    renderImportScreen();
+    app!.querySelectorAll(".nav-item").forEach(item => item.classList.remove("active"));
+    app!.querySelector<HTMLButtonElement>('[data-section="import"]')?.classList.add("active");
     return;
   }
 
@@ -340,7 +342,7 @@ async function openQuickEntry(action: string): Promise<void> {
   } else if (action === "mileage") {
     fields = `
       <label>Дата<input name="date" type="date" value="${selectedDashboardDate}" max="${date}" required></label>
-      <label>Пробег за день, км<input name="kilometers" inputmode="decimal" placeholder="Например, 185,5" required></label>`;
+      <label>Пробег за день, км · обязательное поле<input name="kilometers" inputmode="decimal" placeholder="Например, 185,5" required aria-required="true"></label><p class="dialog-hint">Для каждого рабочего дня необходимо указать фактический пробег. Без него прибыль за 1 км не рассчитывается.</p>`;
   } else {
     fields = `
       <label>Операция<select name="kind"><option value="income">Ручной доход</option><option value="payout">Выплата</option></select></label>
