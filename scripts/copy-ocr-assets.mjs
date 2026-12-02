@@ -1,4 +1,4 @@
-import { cpSync, copyFileSync, mkdirSync, existsSync } from "node:fs";
+import { cpSync, copyFileSync, mkdirSync, existsSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 const root = process.cwd();
@@ -18,5 +18,9 @@ mkdirSync(dirname(languageTarget), { recursive: true });
 copyFileSync(workerSource, workerTarget);
 cpSync(coreSource, coreTarget, { recursive: true });
 copyFileSync(languageSource, languageTarget);
+const coreAssets = readdirSync(coreTarget)
+  .filter((name) => /\\.(?:js|wasm)$/.test(name))
+  .map((name) => `/tesseract/core/${name}`);
+writeFileSync(join(root, "public", "tesseract", "core-assets.json"), JSON.stringify(coreAssets));
 
 console.log("Taxi Profit: local Russian OCR assets copied into public/");
