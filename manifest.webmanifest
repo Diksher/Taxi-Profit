@@ -1,0 +1,12 @@
+{
+  "name": "Taxi Profit",
+  "short_name": "Taxi Profit",
+  "description": "Учёт доходов, расходов и пробега водителя такси",
+  "lang": "ru",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#101820",
+  "theme_color": "#101820",
+  "icons": []
+}
