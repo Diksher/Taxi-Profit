@@ -17,9 +17,9 @@ let progressHandler: ((progress: OcrProgress) => void) | undefined;
 async function getWorker(): Promise<TesseractWorker> {
   if (!workerPromise) {
     workerPromise = createWorker("rus", undefined, {
-      workerPath: "/tesseract/worker.min.js",
-      corePath: "/tesseract/core",
-      langPath: "/tessdata",
+      workerPath: `${import.meta.env.BASE_URL}tesseract/worker.min.js`,
+      corePath: `${import.meta.env.BASE_URL}tesseract/core`,
+      langPath: `${import.meta.env.BASE_URL}tessdata`,
       gzip: true,
       logger: (message) => progressHandler?.({
         status: message.status,
