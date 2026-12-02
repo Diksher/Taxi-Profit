@@ -284,9 +284,15 @@ function renderImportScreen(): void {
 }
 
 function moneyToMinor(value: string): number {
-  const normalized = value.trim().replace(/\\s/g, "").replace(",", ".");
-  if (!/^\\d+(?:\\.\\d{1,2})?$/.test(normalized)) throw new Error("Введите сумму в формате 12,34");
-  return Math.round(Number(normalized) * 100);
+  const normalized = value.trim().replace(/[\s\u00a0]/g, "").replace(",", ".");
+  if (!/^\d+(?:\.\d{1,2})?$/.test(normalized)) {
+    throw new Error("Введите сумму в формате 12,34");
+  }
+  const amount = Number(normalized);
+  if (!Number.isFinite(amount) || amount < 0 || !Number.isSafeInteger(Math.round(amount * 100))) {
+    throw new Error("Введите корректную сумму");
+  }
+  return Math.round(amount * 100);
 }
 
 async function openQuickEntry(action: string): Promise<void> {
