@@ -1,9 +1,15 @@
-export async function preprocessImage(file: File): Promise<Blob> {
+import type { CropRegion } from "./crop-selector";
+
+export async function preprocessImage(file: File, crop?: CropRegion): Promise<Blob> {
   const bitmap = await createImageBitmap(file);
   const maxDimension = 2400;
-  const scale = Math.min(2, maxDimension / Math.max(bitmap.width, bitmap.height));
-  const width = Math.max(1, Math.round(bitmap.width * scale));
-  const height = Math.max(1, Math.round(bitmap.height * scale));
+  const sourceX = crop ? Math.round(crop.x * bitmap.width) : 0;
+  const sourceY = crop ? Math.round(crop.y * bitmap.height) : 0;
+  const sourceWidth = crop ? Math.max(1, Math.round(crop.width * bitmap.width)) : bitmap.width;
+  const sourceHeight = crop ? Math.max(1, Math.round(crop.height * bitmap.height)) : bitmap.height;
+  const scale = Math.min(2, maxDimension / Math.max(sourceWidth, sourceHeight));
+  const width = Math.max(1, Math.round(sourceWidth * scale));
+  const height = Math.max(1, Math.round(sourceHeight * scale));
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -15,7 +21,7 @@ export async function preprocessImage(file: File): Promise<Blob> {
 
   context.fillStyle = "#ffffff";
   context.fillRect(0, 0, width, height);
-  context.drawImage(bitmap, 0, 0, width, height);
+  context.drawImage(bitmap, sourceX, sourceY, sourceWidth, sourceHeight, 0, 0, width, height);
   bitmap.close();
 
   const image = context.getImageData(0, 0, width, height);
