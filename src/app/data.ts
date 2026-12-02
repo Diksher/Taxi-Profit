@@ -117,6 +117,9 @@ export async function saveRentRule(rule: RentRule): Promise<void> {
     throw new Error("Процент аренды должен быть неотрицательным");
   }
   const existing = await getAll<RentRule>("rentRules");
+  if (existing.length > 0 && rule.effectiveFrom < localDateKey()) {
+    throw new Error("Новое правило аренды нельзя датировать прошлым числом: история уже сохранена. Укажите сегодняшнюю или будущую дату.");
+  }
   const sameDate = existing.find((item) => item.effectiveFrom === rule.effectiveFrom);
   await putRecord("rentRules", sameDate ? { ...rule, id: sameDate.id } : rule);
 }
