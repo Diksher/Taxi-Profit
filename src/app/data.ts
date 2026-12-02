@@ -4,7 +4,7 @@ import {
   putRecord,
   saveMileage,
   type AppSettingsRecord,
-  type CategoryRecord,
+  type CategoryRecord,\n  type CardOperationRecord,
 } from "../database/db";
 import {
   calculateSummary,
@@ -130,4 +130,40 @@ export async function getAppSettings(): Promise<AppSettingsRecord | undefined> {
 
 export async function saveAppSettings(settings: AppSettingsRecord): Promise<void> {
   await putRecord("settings", settings);
+}
+
+export async function getCardBalance(): Promise<{ balanceMinor: number; initialBalanceMinor: number; startDate: string; withdrawals: CardOperationRecord[] }> {
+  const [settings, incomes, operations] = await Promise.all([
+    getAppSettings(),
+    getAll<DailyIncome>("incomes"),
+    getAll<CardOperationRecord>("cardOperations"),
+  ]);
+  const startDate = settings?.cardBalanceStartDate ?? localDateKey();
+  const initialBalanceMinor = settings?.initialCardBalanceMinor ?? 0;
+  const incomeMovement = incomes
+    .filter(item => item.confirmed && item.date >= startDate)
+    .reduce((sum, item) => sum + item.cardMinor - item.serviceCommissionMinor - item.parkCommissionMinor, 0);
+  const withdrawals = operations.filter(item => item.date >= startDate);
+  const withdrawn = withdrawals.reduce((sum, item) => sum + item.amountMinor, 0);
+  return { balanceMinor: initialBalanceMinor + incomeMovement - withdrawn, initialBalanceMinor, startDate, withdrawals };
+}
+
+export async function saveInitialCardBalance(amountMinor: number, startDate: string): Promise<void> {
+  if (!Number.isSafeInteger(amountMinor) || amountMinor < 0) throw new Error("Начальный баланс должен быть неотрицательной суммой");
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(startDate)) throw new Error("Укажите дату начала учёта");
+  const current = await getAppSettings();
+  await putRecord("settings", {
+    key: "main", currency: "BYN", region: "BY",
+    parkCommissionMode: current?.parkCommissionMode ?? "included_in_report",
+    parkCommissionFixedMinor: current?.parkCommissionFixedMinor ?? 0,
+    parkCommissionPercentBps: current?.parkCommissionPercentBps ?? 0,
+    initialCardBalanceMinor: amountMinor,
+    cardBalanceStartDate: startDate,
+  });
+}
+
+export async function addCardWithdrawal(input: Omit<CardOperationRecord, "id" | "kind">): Promise<void> {
+  if (!Number.isSafeInteger(input.amountMinor) || input.amountMinor <= 0) throw new Error("Сумма списания должна быть больше нуля");
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(input.date)) throw new Error("Укажите дату списания");
+  await putRecord("cardOperations", { ...input, id: crypto.randomUUID(), kind: "withdrawal" });
 }
