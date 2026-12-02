@@ -123,6 +123,11 @@ export async function saveDailyMileage(date: string, kilometers: number): Promis
 }
 
 export async function updateMileageRecord(record: Mileage, previousDate: string): Promise<void> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(record.date)) throw new Error("Укажи корректную дату пробега");
+  if (record.date !== previousDate) {
+    const existing = await getAll<Mileage>("mileage");
+    if (existing.some(item => item.date === record.date)) throw new Error("На эту дату пробег уже внесён. Открой существующую запись.");
+  }
   await saveMileageEdit(record, previousDate);
 }
 
