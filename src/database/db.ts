@@ -202,10 +202,12 @@ export async function updateIncomeAndImport(record: DailyIncome, previousDate: s
   const tx = db.transaction(["incomes", "imports"], "readwrite");
   const incomes = tx.objectStore("incomes");
   const imports = tx.objectStore("imports");
-  const sameDate = await requestResult(incomes.index("dateSource").get([record.date, record.source])) as DailyIncome | undefined;
-  if (sameDate && sameDate.id !== record.id) {
-    tx.abort();
-    throw new Error("На эту дату уже есть отчёт. Выбери другую дату или исправь существующую запись.");
+  if (record.source === "yandex_pro") {
+    const sameDate = await requestResult(incomes.index("dateSource").get([record.date, "yandex_pro"])) as DailyIncome | undefined;
+    if (sameDate && sameDate.id !== record.id) {
+      tx.abort();
+      throw new Error("На эту дату уже есть отчёт. Выбери другую дату или исправь существующую запись.");
+    }
   }
   incomes.put(record);
   const linked = await requestResult(imports.index("date").getAll(previousDate)) as ImportRecord[];
