@@ -61,7 +61,7 @@ describe("Yandex Pro screenshot parser", () => {
   });
 
   it("adds additional services to the service commission and normalizes OCR zero", () => {
-    const text = "28 ноября - 10 заказов\\n66,94 BYN\\nКартой · 49,7 BYN Наличными · 50,8 BYN\\nКомиссия сервиса · 14,35 BYN\\nДоп. услуги · -О,88 BYN\\nКомиссии партнёра · -18,33 BYN";
+    const text = "28 ноября - 10 заказов\n66,94 BYN\nКартой · 49,7 BYN Наличными · 50,8 BYN\nКомиссия сервиса · 14,35 BYN\nДоп. услуги · -О,88 BYN\nКомиссии партнёра · -18,33 BYN";
     const parsed = parseYandexReport(text, 91);
     expect(parsed.date).toBe(new Date().getFullYear() + "-11-28");
     expect(parsed.cardMinor).toBe(4970);
