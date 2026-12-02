@@ -4,7 +4,8 @@ import {
   putRecord,
   saveMileage,
   type AppSettingsRecord,
-  type CategoryRecord,\n  type CardOperationRecord,
+  type CategoryRecord,
+  type CardOperationRecord,
 } from "../database/db";
 import {
   calculateSummary,
@@ -129,7 +130,8 @@ export async function getAppSettings(): Promise<AppSettingsRecord | undefined> {
 }
 
 export async function saveAppSettings(settings: AppSettingsRecord): Promise<void> {
-  await putRecord("settings", settings);
+  const current = await getAppSettings();
+  await putRecord("settings", { ...current, ...settings, initialCardBalanceMinor: settings.initialCardBalanceMinor ?? current?.initialCardBalanceMinor, cardBalanceStartDate: settings.cardBalanceStartDate ?? current?.cardBalanceStartDate });
 }
 
 export async function getCardBalance(): Promise<{ balanceMinor: number; initialBalanceMinor: number; startDate: string; withdrawals: CardOperationRecord[] }> {
@@ -150,7 +152,7 @@ export async function getCardBalance(): Promise<{ balanceMinor: number; initialB
 
 export async function saveInitialCardBalance(amountMinor: number, startDate: string): Promise<void> {
   if (!Number.isSafeInteger(amountMinor) || amountMinor < 0) throw new Error("Начальный баланс должен быть неотрицательной суммой");
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(startDate)) throw new Error("Укажите дату начала учёта");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) throw new Error("Укажите дату начала учёта");
   const current = await getAppSettings();
   await putRecord("settings", {
     key: "main", currency: "BYN", region: "BY",
@@ -164,6 +166,6 @@ export async function saveInitialCardBalance(amountMinor: number, startDate: str
 
 export async function addCardWithdrawal(input: Omit<CardOperationRecord, "id" | "kind">): Promise<void> {
   if (!Number.isSafeInteger(input.amountMinor) || input.amountMinor <= 0) throw new Error("Сумма списания должна быть больше нуля");
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(input.date)) throw new Error("Укажите дату списания");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) throw new Error("Укажите дату списания");
   await putRecord("cardOperations", { ...input, id: crypto.randomUUID(), kind: "withdrawal" });
 }
