@@ -1,4 +1,4 @@
-const CACHE_NAME = "taxi-profit-shell-v9";
+const CACHE_NAME = "taxi-profit-shell-v10";
 const BASE_PATH = new URL(self.registration.scope).pathname;
 const APP_SHELL = [
   BASE_PATH,
