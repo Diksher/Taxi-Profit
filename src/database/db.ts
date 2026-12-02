@@ -20,6 +20,8 @@ export interface AppSettingsRecord {
   currency: "BYN";
   region: string;
   parkCommissionMode: "included_in_report" | "fixed" | "percent" | "percent_plus_fixed";
+  parkCommissionFixedMinor: number;
+  parkCommissionPercentBps: number;
 }
 
 export interface CategoryRecord {
@@ -109,6 +111,8 @@ export function openDatabase(): Promise<IDBDatabase> {
           currency: "BYN",
           region: "BY",
           parkCommissionMode: "included_in_report",
+          parkCommissionFixedMinor: 0,
+          parkCommissionPercentBps: 0,
         } satisfies AppSettingsRecord);
       }
       if (!db.objectStoreNames.contains("categories")) {
