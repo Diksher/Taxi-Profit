@@ -43,6 +43,8 @@ export async function getFinanceSummary(period: Period): Promise<FinanceSummary>
     settings: {
       rentRules,
       parkCommissionMode: settings?.parkCommissionMode ?? "included_in_report",
+      parkCommissionFixedMinor: settings?.parkCommissionFixedMinor ?? 0,
+      parkCommissionPercentBps: settings?.parkCommissionPercentBps ?? 0,
     },
   });
 }
@@ -115,4 +117,12 @@ export async function saveRentRule(rule: RentRule): Promise<void> {
     throw new Error("Процент аренды должен быть неотрицательным");
   }
   await putRecord("rentRules", rule);
+}
+
+export async function getAppSettings(): Promise<AppSettingsRecord | undefined> {
+  return getById<AppSettingsRecord>("settings", "main");
+}
+
+export async function saveAppSettings(settings: AppSettingsRecord): Promise<void> {
+  await putRecord("settings", settings);
 }
