@@ -45,7 +45,6 @@ function renderShell(content: string): void {
       else if (section?.id === "expenses") void renderExpensesScreen();
       else if (section?.id === "stats") void renderStatsScreen("week");
       else if (section?.id === "settings") renderSettingsScreen();
-      else if (section?.id === "import") renderImportScreen();
     });
   });
 }
