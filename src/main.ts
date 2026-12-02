@@ -1,4 +1,5 @@
 import "./styles.css";
+import "./mobile.css";
 import { formatBYN, type DateKey, type DailyIncome, type Payout } from "./core/finance";
 import { addExpense, addManualIncome, addPayout, getAppSettings, getExpenseCategories, getExpenseRecords, getFinanceSummary, getIncomeRecords, getMileageRecords, getPayoutRecords, getRentRules, localDateKey, saveAppSettings, saveDailyMileage, saveRentRule, getCardBalance, saveInitialCardBalance, addCardWithdrawal, getLastImportedReportDate, resetAllData, updateExpenseRecord, deleteExpenseRecord, updateIncomeRecord, deleteIncomeRecord, updateMileageRecord, deleteMileageRecord, updatePayoutRecord, deletePayoutRecord } from "./app/data";
 import { downloadBackup, restoreBackupFile } from "./database/backup";
@@ -52,6 +53,7 @@ function renderShell(content: string): void {
 async function renderDashboard(): Promise<void> {
   const target = app!.querySelector<HTMLElement>("#screen-content");
   if (!target) return;
+  target.classList.add("dashboard-content");
   target.innerHTML = '<p class="muted">Загружаем данные с устройства…</p>';
   try {
     if (!dashboardDateInitialized) {
@@ -95,7 +97,7 @@ async function renderDashboard(): Promise<void> {
         <article><span>Пробег · обязательно</span><strong>${summary.kilometers.toLocaleString("ru-RU")} км</strong></article>
         <article><span>Прибыль на 1 км</span><strong>${summary.profitPerKm===null?"—":formatBYN(Math.round(summary.profitPerKm*100))}</strong></article>
       </div>
-      <p class="notice">Баланс карты в настройках остаётся общим текущим балансом и не меняется при выборе даты.</p>`;
+`;
     target.querySelectorAll<HTMLButtonElement>("[data-date]").forEach(button=>button.addEventListener("click",()=>{
       selectedDashboardDate=button.dataset.date as DateKey; void renderDashboard();
     }));
@@ -116,6 +118,7 @@ function escapeHtml(value: string): string {
 async function renderExpensesScreen(): Promise<void> {
   const target = app!.querySelector<HTMLElement>("#screen-content");
   if (!target) return;
+  target.classList.remove("dashboard-content");
   target.innerHTML = '<p class="muted">Загружаем записи…</p>';
   const [expenses, incomes, mileage, payouts, categories] = await Promise.all([
     getExpenseRecords(), getIncomeRecords(), getMileageRecords(), getPayoutRecords(), getExpenseCategories(),
