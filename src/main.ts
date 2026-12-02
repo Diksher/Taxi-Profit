@@ -1,6 +1,6 @@
 import "./styles.css";
 import { formatBYN, type DateKey } from "./core/finance";
-import { getFinanceSummary, localDateKey } from "./app/data";
+import { addExpense, addManualIncome, addPayout, getExpenseCategories, getFinanceSummary, localDateKey, saveDailyMileage } from "./app/data";
 
 const today = localDateKey() as DateKey;
 const sections = [
@@ -80,12 +80,118 @@ async function renderDashboard(): Promise<void> {
       </div>
       <p class="notice">Данные хранятся на этом устройстве. Пока записей нет — показатели равны нулю.</p>
     `;
+    target.querySelectorAll<HTMLButtonElement>("[data-action]").forEach((button) => {
+      button.addEventListener("click", () => { void openQuickEntry(button.dataset.action ?? ""); });
+    });
   } catch (error) {
     target.innerHTML = `<section class="empty-state"><strong>Не удалось открыть локальные данные</strong><p>${error instanceof Error ? error.message : "Неизвестная ошибка"}</p></section>`;
   }
 }
 
-renderShell('<p class="muted">Запуск Taxi Profit…</p>');
+
+function moneyToMinor(value: string): number {
+  const normalized = value.trim().replace(/\\s/g, "").replace(",", ".");
+  if (!/^\\d+(?:\\.\\d{1,2})?$/.test(normalized)) throw new Error("Введите сумму в формате 12,34");
+  return Math.round(Number(normalized) * 100);
+}
+
+async function openQuickEntry(action: string): Promise<void> {
+  const target = app!.querySelector<HTMLElement>("#screen-content");
+  if (!target) return;
+  if (action === "import") {
+    window.alert("Импорт скриншотов подключим следующим этапом. Сейчас можно проверить финансовый учёт.");
+    return;
+  }
+
+  const date = localDateKey();
+  const categories = action === "expense" ? await getExpenseCategories() : [];
+  const dialog = document.createElement("dialog");
+  dialog.className = "entry-dialog";
+  const title = action === "expense" ? "Добавить расход" : action === "mileage" ? "Добавить пробег" : "Доход или выплата";
+  let fields = "";
+
+  if (action === "expense") {
+    fields = `
+      <label>Дата<input name="date" type="date" value="${date}" required></label>
+      <label>Сумма, BYN<input name="amount" inputmode="decimal" placeholder="Например, 25,50" required></label>
+      <label>Категория<select name="category">${categories.map((item) => `<option value="${item.id}">${item.name}</option>`).join("")}</select></label>
+      <label>Комментарий<input name="comment" maxlength="160" placeholder="Необязательно"></label>`;
+  } else if (action === "mileage") {
+    fields = `
+      <label>Дата<input name="date" type="date" value="${date}" required></label>
+      <label>Пробег за день, км<input name="kilometers" inputmode="decimal" placeholder="Например, 185,5" required></label>`;
+  } else {
+    fields = `
+      <label>Операция<select name="kind"><option value="income">Ручной доход</option><option value="payout">Выплата</option></select></label>
+      <label>Дата<input name="date" type="date" value="${date}" required></label>
+      <label>Сумма, BYN<input name="amount" inputmode="decimal" placeholder="Например, 50,00" required></label>
+      <label>Способ выплаты<select name="method"><option value="card">На карту</option><option value="cash">Наличными</option><option value="other">Другое</option></select></label>
+      <p class="dialog-hint">Выплата фиксируется отдельно и не увеличивает заработок повторно.</p>`;
+  }
+
+  dialog.innerHTML = `
+    <form class="entry-form">
+      <div class="dialog-heading"><h2>${title}</h2><button type="button" class="dialog-close" aria-label="Закрыть">×</button></div>
+      ${fields}
+      <p class="dialog-error" role="alert"></p>
+      <div class="dialog-actions"><button type="button" class="secondary-button cancel-entry">Отмена</button><button type="submit" class="primary-button">Сохранить</button></div>
+    </form>`;
+  document.body.append(dialog);
+  dialog.showModal();
+  const close = () => { dialog.close(); dialog.remove(); };
+  dialog.querySelector(".dialog-close")?.addEventListener("click", close);
+  dialog.querySelector(".cancel-entry")?.addEventListener("click", close);
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) close();
+  });
+  dialog.querySelector("form")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    void (async () => {
+      const form = event.currentTarget as HTMLFormElement;
+      const data = new FormData(form);
+      const error = dialog.querySelector<HTMLElement>(".dialog-error");
+      try {
+        const entryDate = String(data.get("date") ?? "");
+        if (action === "expense") {
+          await addExpense({
+            date: entryDate as DateKey,
+            amountMinor: moneyToMinor(String(data.get("amount") ?? "")),
+            category: String(data.get("category") ?? "other"),
+            comment: String(data.get("comment") ?? ""),
+          });
+        } else if (action === "mileage") {
+          const km = Number(String(data.get("kilometers") ?? "").replace(",", "."));
+          if (!Number.isFinite(km) || km < 0) throw new Error("Введите корректный пробег");
+          await saveDailyMileage(entryDate, km);
+        } else {
+          const amountMinor = moneyToMinor(String(data.get("amount") ?? ""));
+          if (data.get("kind") === "payout") {
+            await addPayout({
+              date: entryDate as DateKey,
+              amountMinor,
+              method: String(data.get("method") ?? "card") as "card" | "cash" | "other",
+            });
+          } else {
+            await addManualIncome({
+              date: entryDate as DateKey,
+              accruedIncomeMinor: amountMinor,
+              cashMinor: 0,
+              cardMinor: 0,
+              serviceCommissionMinor: 0,
+              parkCommissionMinor: 0,
+              passengerPaymentsMinor: amountMinor,
+            });
+          }
+        }
+        close();
+        await renderDashboard();
+      } catch (cause) {
+        if (error) error.textContent = cause instanceof Error ? cause.message : "Не удалось сохранить запись";
+      }
+    })();
+  });
+}
+\nrenderShell('<p class="muted">Запуск Taxi Profit…</p>');
 void renderDashboard();
 
 if ("serviceWorker" in navigator && import.meta.env.PROD) {
