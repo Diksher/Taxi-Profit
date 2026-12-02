@@ -1,5 +1,6 @@
 import {
   getAll,
+  resetAllData as resetDatabaseAllData,
   getById,
   putRecord,
   saveMileage,
@@ -177,4 +178,8 @@ export async function addCardWithdrawal(input: Omit<CardOperationRecord, "id" | 
   if (!Number.isSafeInteger(input.amountMinor) || input.amountMinor <= 0) throw new Error("Сумма списания должна быть больше нуля");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) throw new Error("Укажите дату списания");
   await putRecord("cardOperations", { ...input, id: crypto.randomUUID(), kind: "withdrawal" });
+}
+
+export async function resetAllData(): Promise<void> {
+  await resetDatabaseAllData();
 }
