@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   addDailyIncome,
   addImportRecord,
+  confirmImportedReport,
   getAll,
   openDatabase,
   putRecord,
@@ -60,6 +61,28 @@ describe("IndexedDB repository", () => {
     await addImportRecord(record);
     await expect(addImportRecord({ ...record, id: "import-2" })).rejects.toThrow("уже импортирован");
     await expect(addImportRecord({ ...record, id: "import-3", sha256: "hash-2" })).rejects.toThrow("уже импортирован");
+  });
+
+  it("saves confirmed income and import metadata as one atomic operation", async () => {
+    const income = {
+      id: "income-atomic", date: "2026-12-01" as const, source: "yandex_pro" as const,
+      accruedIncomeMinor: 7406, cashMinor: 9240, cardMinor: 1740,
+      serviceCommissionMinor: 1554, parkCommissionMinor: 2020,
+      passengerPaymentsMinor: 10980, confirmed: true,
+    };
+    const record = {
+      id: "import-atomic", date: "2026-12-01", source: "yandex_pro" as const,
+      sha256: "atomic-hash", fingerprint: "atomic-fingerprint",
+      status: "confirmed" as const, createdAt: "2026-12-01T10:00:00.000Z",
+      incomeId: income.id,
+    };
+    await confirmImportedReport(income, record);
+    await expect(confirmImportedReport(
+      { ...income, id: "income-duplicate" },
+      { ...record, id: "import-duplicate", sha256: "other-hash", fingerprint: "other-fingerprint" },
+    )).rejects.toThrow("Дубликат");
+    expect(await getAll("incomes")).toHaveLength(1);
+    expect(await getAll("imports")).toHaveLength(1);
   });
 
   it("replaces mileage for the same date instead of creating duplicates", async () => {
