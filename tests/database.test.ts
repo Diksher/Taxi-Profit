@@ -50,6 +50,17 @@ describe("IndexedDB repository", () => {
     await expect(addDailyIncome({ ...report, id: "i2" })).rejects.toThrow("уже сохранён");
   });
 
+  it("rejects duplicate screenshot hashes and report fingerprints", async () => {
+    const record = {
+      id: "import-1", date: "2026-12-01", source: "yandex_pro" as const,
+      sha256: "hash-1", fingerprint: "report-1", status: "pending" as const,
+      createdAt: "2026-12-01T10:00:00.000Z",
+    };
+    await addImportRecord(record);
+    await expect(addImportRecord({ ...record, id: "import-2" })).rejects.toThrow("уже импортирован");
+    await expect(addImportRecord({ ...record, id: "import-3", sha256: "hash-2" })).rejects.toThrow("уже импортирован");
+  });
+
   it("replaces mileage for the same date instead of creating duplicates", async () => {
     await saveMileage({ date: "2026-12-01", kilometers: 120 });
     await saveMileage({ date: "2026-12-01", kilometers: 135.5 });
