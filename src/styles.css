@@ -29,3 +29,5 @@
 .date-input-label input{width:100%;min-height:42px;padding:8px 11px;border:1px solid #3a4b55;border-radius:10px;background:#111b22;color:#f4f7f8;font:inherit;font-size:14px;color-scheme:dark}
 .selected-date-label{display:block;margin-top:10px;font-size:13px;color:#c5ff83;text-transform:capitalize}
 .no-report{margin:12px 0;padding:12px;border:1px solid #5b4b2d;border-radius:12px;background:#2b261d}
+
+.record-row-edit{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:10px;row-gap:9px}.record-row-edit>div:first-child{min-width:0}.record-actions{grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end}.record-actions button{min-height:34px;padding:6px 12px;border:1px solid #40515b;border-radius:9px;background:#24343d;color:#dce7e9;font:inherit;font-size:11px;font-weight:700}.record-actions button:last-child{color:#ffb0a7;border-color:#69423f;background:#302322}.record-row-edit>b{white-space:nowrap}
