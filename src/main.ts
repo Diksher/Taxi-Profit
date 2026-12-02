@@ -1,12 +1,13 @@
 import "./styles.css";
 import { formatBYN, type DateKey } from "./core/finance";
-import { addExpense, addManualIncome, addPayout, getAppSettings, getExpenseCategories, getExpenseRecords, getFinanceSummary, getIncomeRecords, getMileageRecords, getRentRules, localDateKey, saveAppSettings, saveDailyMileage, saveRentRule, getCardBalance, saveInitialCardBalance, addCardWithdrawal } from "./app/data";
+import { addExpense, addManualIncome, addPayout, getAppSettings, getExpenseCategories, getExpenseRecords, getFinanceSummary, getIncomeRecords, getMileageRecords, getRentRules, localDateKey, saveAppSettings, saveDailyMileage, saveRentRule, getCardBalance, saveInitialCardBalance, addCardWithdrawal, getLastImportedReportDate } from "./app/data";
 import { downloadBackup, restoreBackupFile } from "./database/backup";
 import { downloadCsvReport } from "./database/csv";
 import { mountImportScreen } from "./import/controller";
 
 const today = localDateKey() as DateKey;
 let selectedDashboardDate: DateKey = today;
+let dashboardDateInitialized = false;
 const sections = [
   { id: "home", label: "Главная", icon: "⌂" },
   { id: "import", label: "Импорт", icon: "▧" },
@@ -55,6 +56,11 @@ async function renderDashboard(): Promise<void> {
   if (!target) return;
   target.innerHTML = '<p class="muted">Загружаем данные с устройства…</p>';
   try {
+    if (!dashboardDateInitialized) {
+      const lastReportDate = await getLastImportedReportDate();
+      if (lastReportDate) selectedDashboardDate = lastReportDate as DateKey;
+      dashboardDateInitialized = true;
+    }
     const selectedDate = selectedDashboardDate;
     const [summary, incomes] = await Promise.all([
       getFinanceSummary({ from: selectedDate, to: selectedDate }), getIncomeRecords(),

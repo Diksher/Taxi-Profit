@@ -6,6 +6,7 @@ import {
   type AppSettingsRecord,
   type CategoryRecord,
   type CardOperationRecord,
+  type ImportRecord,
 } from "../database/db";
 import {
   calculateSummary,
@@ -96,6 +97,14 @@ export async function getExpenseRecords(): Promise<Expense[]> {
 
 export async function getIncomeRecords(): Promise<DailyIncome[]> {
   return getAll<DailyIncome>("incomes");
+}
+
+export async function getLastImportedReportDate(): Promise<string | null> {
+  const imports = await getAll<ImportRecord>("imports");
+  const latest = imports
+    .filter((item) => item.status === "confirmed" && /^\d{4}-\d{2}-\d{2}$/.test(item.date))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  return latest?.date ?? null;
 }
 
 export async function getMileageRecords(): Promise<Mileage[]> {

@@ -80,7 +80,7 @@ function renderReview(
     </form>`;
   const raw = target.querySelector<HTMLTextAreaElement>(".ocr-raw textarea");
   if (raw) raw.value = parsed.rawText;
-  target.querySelector("[data-skip]")?.addEventListener("click", onFinished);
+  target.querySelector("[data-skip]")?.addEventListener("click", () => onFinished());
   target.querySelector<HTMLFormElement>("#ocr-review-form")?.addEventListener("submit", (event) => {
     event.preventDefault();
     const form = event.currentTarget as HTMLFormElement;
