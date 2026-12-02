@@ -1,6 +1,6 @@
 import "./styles.css";
-import { formatBYN, type DateKey } from "./core/finance";
-import { addExpense, addManualIncome, addPayout, getAppSettings, getExpenseCategories, getExpenseRecords, getFinanceSummary, getIncomeRecords, getMileageRecords, getRentRules, localDateKey, saveAppSettings, saveDailyMileage, saveRentRule, getCardBalance, saveInitialCardBalance, addCardWithdrawal, getLastImportedReportDate, resetAllData } from "./app/data";
+import { formatBYN, type DateKey, type DailyIncome, type Expense, type Mileage, type Payout } from "./core/finance";
+import { addExpense, addManualIncome, addPayout, getAppSettings, getExpenseCategories, getExpenseRecords, getFinanceSummary, getIncomeRecords, getMileageRecords, getPayoutRecords, getRentRules, localDateKey, saveAppSettings, saveDailyMileage, saveRentRule, getCardBalance, saveInitialCardBalance, addCardWithdrawal, getLastImportedReportDate, resetAllData, updateExpenseRecord, deleteExpenseRecord, updateIncomeRecord, deleteIncomeRecord, updateMileageRecord, deleteMileageRecord, updatePayoutRecord, deletePayoutRecord } from "./app/data";
 import { downloadBackup, restoreBackupFile } from "./database/backup";
 import { downloadCsvReport } from "./database/csv";
 import { mountImportScreen } from "./import/controller";
@@ -109,12 +109,16 @@ async function renderDashboard(): Promise<void> {
   }
 }
 
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (char) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" })[char] ?? char);
+}
+
 async function renderExpensesScreen(): Promise<void> {
   const target = app!.querySelector<HTMLElement>("#screen-content");
   if (!target) return;
-  target.innerHTML = '<p class="muted">Загружаем расходы…</p>';
-  const [expenses, incomes, mileage, categories] = await Promise.all([
-    getExpenseRecords(), getIncomeRecords(), getMileageRecords(), getExpenseCategories(),
+  target.innerHTML = '<p class="muted">Загружаем записи…</p>';
+  const [expenses, incomes, mileage, payouts, categories] = await Promise.all([
+    getExpenseRecords(), getIncomeRecords(), getMileageRecords(), getPayoutRecords(), getExpenseCategories(),
   ]);
   const names = new Map(categories.map((item) => [item.id, item.name]));
   const rows = [...expenses].sort((a,b) => b.date.localeCompare(a.date));
@@ -127,16 +131,115 @@ async function renderExpensesScreen(): Promise<void> {
     </div>
     <div class="section-heading"><h2>Расходы</h2><span class="muted">${rows.length} записей</span></div>
     <div class="record-list">${rows.length ? rows.map(item => `
-      <article class="record-row"><div><strong>${names.get(item.category) ?? item.category}</strong><small>${item.date}${item.comment ? " · " + item.comment : ""}</small></div><b>−${formatBYN(item.amountMinor)}</b></article>`).join("") : '<p class="empty-line">Расходов пока нет.</p>'}</div>
+      <article class="record-row record-row-edit"><div><strong>${escapeHtml(names.get(item.category) ?? item.category)}</strong><small>${escapeHtml(item.date)}${item.comment ? " · " + escapeHtml(item.comment) : ""}</small></div><b>−${formatBYN(item.amountMinor)}</b><div class="record-actions"><button data-edit="expense" data-id="${item.id}">Изменить</button><button data-delete="expense" data-id="${item.id}">Удалить</button></div></article>`).join("") : '<p class="empty-line">Расходов пока нет.</p>'}</div>
     <div class="section-heading"><h2>Доходы</h2><span class="muted">${incomes.length} записей</span></div>
     <div class="record-list">${incomes.length ? incomes.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(item => `
-      <article class="record-row"><div><strong>${item.source === "yandex_pro" ? "Яндекс Про" : "Ручной доход"}</strong><small>${item.date}</small></div><b>+${formatBYN(item.accruedIncomeMinor)}</b></article>`).join("") : '<p class="empty-line">Доходов пока нет.</p>'}</div>
+      <article class="record-row record-row-edit"><div><strong>${item.source === "yandex_pro" ? "Яндекс Про" : "Ручной доход"}</strong><small>${escapeHtml(item.date)}${item.comment ? " · " + escapeHtml(item.comment) : ""}</small></div><b>+${formatBYN(item.accruedIncomeMinor)}</b><div class="record-actions"><button data-edit="income" data-id="${item.id}">Изменить</button><button data-delete="income" data-id="${item.id}">Удалить</button></div></article>`).join("") : '<p class="empty-line">Доходов пока нет.</p>'}</div>
+    <div class="section-heading"><h2>Выплаты</h2><span class="muted">${payouts.length} записей</span></div>
+    <div class="record-list">${payouts.length ? payouts.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(item => `
+      <article class="record-row record-row-edit"><div><strong>Выплата · ${item.method === "card" ? "карта" : item.method === "cash" ? "наличные" : "другое"}</strong><small>${escapeHtml(item.date)}${item.comment ? " · " + escapeHtml(item.comment) : ""}</small></div><b>−${formatBYN(item.amountMinor)}</b><div class="record-actions"><button data-edit="payout" data-id="${item.id}">Изменить</button><button data-delete="payout" data-id="${item.id}">Удалить</button></div></article>`).join("") : '<p class="empty-line">Выплат пока нет.</p>'}</div>
     <div class="section-heading"><h2>Пробег</h2><span class="muted">${mileage.length} дней</span></div>
     <div class="record-list">${mileage.length ? mileage.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(item => `
-      <article class="record-row"><div><strong>${item.date}</strong><small>Пробег за день</small></div><b>${item.kilometers.toLocaleString("ru-RU")} км</b></article>`).join("") : '<p class="empty-line">Пробег пока не внесён.</p>'}</div>
+      <article class="record-row record-row-edit"><div><strong>${escapeHtml(item.date)}</strong><small>Пробег за день</small></div><b>${item.kilometers.toLocaleString("ru-RU")} км</b><div class="record-actions"><button data-edit="mileage" data-id="${item.date}">Изменить</button><button data-delete="mileage" data-id="${item.date}">Удалить</button></div></article>`).join("") : '<p class="empty-line">Пробег пока не внесён.</p>'}</div>
   `;
   target.querySelectorAll<HTMLButtonElement>("[data-action]").forEach(button => button.addEventListener("click",()=>void openQuickEntry(button.dataset.action ?? "")));
+  target.querySelectorAll<HTMLButtonElement>("[data-edit]").forEach(button => button.addEventListener("click",()=>void openEditEntry(button.dataset.edit as "expense"|"income"|"mileage"|"payout",button.dataset.id ?? "")));
+  target.querySelectorAll<HTMLButtonElement>("[data-delete]").forEach(button => button.addEventListener("click",()=>void deleteSavedEntry(button.dataset.delete as "expense"|"income"|"mileage"|"payout",button.dataset.id ?? "")));
 }
+
+async function deleteSavedEntry(type: "expense"|"income"|"mileage"|"payout", id: string): Promise<void> {
+  const labels = { expense:"расход", income:"доход вместе с импортом отчёта", mileage:"пробег", payout:"выплату" };
+  if (!window.confirm(`Удалить эту запись (${labels[type]})? Это действие нельзя отменить.`)) return;
+  try {
+    if (type === "expense") await deleteExpenseRecord(id);
+    else if (type === "income") await deleteIncomeRecord(id);
+    else if (type === "mileage") await deleteMileageRecord(id);
+    else await deletePayoutRecord(id);
+    await renderExpensesScreen();
+  } catch (error) {
+    window.alert(error instanceof Error ? error.message : "Не удалось удалить запись");
+  }
+}
+
+function editAmount(value: number): string {
+  return (value / 100).toFixed(2).replace(".", ",");
+}
+
+async function openEditEntry(type: "expense"|"income"|"mileage"|"payout", id: string): Promise<void> {
+  const [expenses, incomes, mileage, payouts, categories] = await Promise.all([
+    getExpenseRecords(), getIncomeRecords(), getMileageRecords(), getPayoutRecords(), getExpenseCategories(),
+  ]);
+  const expense = expenses.find(item => item.id === id);
+  const income = incomes.find(item => item.id === id);
+  const mileageItem = mileage.find(item => item.date === id);
+  const payout = payouts.find(item => item.id === id);
+  if ((type === "expense" && !expense) || (type === "income" && !income) || (type === "mileage" && !mileageItem) || (type === "payout" && !payout)) {
+    window.alert("Запись уже не найдена. Обнови список.");
+    return;
+  }
+  const dialog = document.createElement("dialog");
+  dialog.className = "entry-dialog";
+  const categoryOptions = categories.map(item => `<option value="${escapeHtml(item.id)}" ${expense?.category===item.id?"selected":""}>${escapeHtml(item.name)}</option>`).join("");
+  let fields = "";
+  let heading = "";
+  if (type === "expense" && expense) {
+    heading = "Изменить расход";
+    fields = `<label>Дата<input name="date" type="date" value="${expense.date}" required></label><label>Сумма, BYN<input name="amount" inputmode="decimal" value="${editAmount(expense.amountMinor)}" required></label><label>Категория<select name="category">${categoryOptions}</select></label><label>Комментарий<input name="comment" maxlength="160" value="${escapeHtml(expense.comment ?? "")}"></label>`;
+  } else if (type === "income" && income) {
+    heading = income.source === "yandex_pro" ? "Исправить отчёт Яндекс Про" : "Изменить ручной доход";
+    fields = income.source === "yandex_pro"
+      ? `<label>Дата отчёта<input name="date" type="date" value="${income.date}" required></label><label>Доход после удержаний, BYN<input name="income" inputmode="decimal" value="${editAmount(income.accruedIncomeMinor)}" required></label><label>Наличными, BYN<input name="cash" inputmode="decimal" value="${editAmount(income.cashMinor)}" required></label><label>Картой, BYN<input name="card" inputmode="decimal" value="${editAmount(income.cardMinor)}" required></label><label>Комиссия сервиса, BYN<input name="service" inputmode="decimal" value="${editAmount(income.serviceCommissionMinor)}" required></label><label>Комиссия парка, BYN<input name="park" inputmode="decimal" value="${editAmount(income.parkCommissionMinor)}" required></label><label>Комментарий<input name="comment" maxlength="160" value="${escapeHtml(income.comment ?? "")}"></label><p class="dialog-hint">При изменении даты приложение обновит дату связанного импорта. Суммы карты и комиссии также обновят расчёт баланса карты.</p>`
+      : `<label>Дата<input name="date" type="date" value="${income.date}" required></label><label>Доход, BYN<input name="income" inputmode="decimal" value="${editAmount(income.accruedIncomeMinor)}" required></label><label>Комментарий<input name="comment" maxlength="160" value="${escapeHtml(income.comment ?? "")}"></label>`;
+  } else if (type === "mileage" && mileageItem) {
+    heading = "Изменить пробег";
+    fields = `<label>Дата<input name="date" type="date" value="${mileageItem.date}" required></label><label>Пробег за день, км<input name="kilometers" inputmode="decimal" value="${String(mileageItem.kilometers).replace(".",",")}" required></label>`;
+  } else if (type === "payout" && payout) {
+    heading = "Изменить выплату";
+    fields = `<label>Дата<input name="date" type="date" value="${payout.date}" required></label><label>Сумма, BYN<input name="amount" inputmode="decimal" value="${editAmount(payout.amountMinor)}" required></label><label>Способ<select name="method"><option value="card" ${payout.method==="card"?"selected":""}>На карту</option><option value="cash" ${payout.method==="cash"?"selected":""}>Наличными</option><option value="other" ${payout.method==="other"?"selected":""}>Другое</option></select></label><label>Комментарий<input name="comment" maxlength="160" value="${escapeHtml(payout.comment ?? "")}"></label>`;
+  }
+  dialog.innerHTML = `<form class="entry-form"><div class="dialog-heading"><h2>${heading}</h2><button type="button" class="dialog-close" aria-label="Закрыть">×</button></div>${fields}<p class="dialog-error" role="alert"></p><div class="dialog-actions"><button type="button" class="secondary-button cancel-entry">Отмена</button><button type="submit" class="primary-button">Сохранить изменения</button></div></form>`;
+  document.body.append(dialog);
+  dialog.showModal();
+  const close = () => { dialog.close(); dialog.remove(); };
+  dialog.querySelector(".dialog-close")?.addEventListener("click", close);
+  dialog.querySelector(".cancel-entry")?.addEventListener("click", close);
+  dialog.querySelector("form")?.addEventListener("submit", event => {
+    event.preventDefault();
+    const form = event.currentTarget as HTMLFormElement;
+    const data = new FormData(form);
+    const error = dialog.querySelector<HTMLElement>(".dialog-error");
+    try {
+      const date = String(data.get("date") ?? "");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("Укажи корректную дату.");
+      if (type === "expense" && expense) {
+        const amountMinor = moneyToMinor(String(data.get("amount") ?? ""));
+        void updateExpenseRecord({ ...expense, date: date as DateKey, amountMinor, category: String(data.get("category") ?? "other"), comment: String(data.get("comment") ?? "").trim() }).then(async()=>{close();await renderExpensesScreen();}).catch(e=>{if(error)error.textContent=e instanceof Error?e.message:"Не удалось сохранить расход";});
+      } else if (type === "income" && income) {
+        const updated: DailyIncome = income.source === "yandex_pro" ? {
+          ...income, date: date as DateKey,
+          accruedIncomeMinor: moneyToMinor(String(data.get("income") ?? "")),
+          cashMinor: moneyToMinor(String(data.get("cash") ?? "")),
+          cardMinor: moneyToMinor(String(data.get("card") ?? "")),
+          serviceCommissionMinor: moneyToMinor(String(data.get("service") ?? "")),
+          parkCommissionMinor: moneyToMinor(String(data.get("park") ?? "")),
+          passengerPaymentsMinor: moneyToMinor(String(data.get("cash") ?? "")) + moneyToMinor(String(data.get("card") ?? "")),
+          comment: String(data.get("comment") ?? "").trim(),
+        } : { ...income, date: date as DateKey, accruedIncomeMinor: moneyToMinor(String(data.get("income") ?? "")), passengerPaymentsMinor: moneyToMinor(String(data.get("income") ?? "")), comment: String(data.get("comment") ?? "").trim() };
+        void updateIncomeRecord(updated, income.date).then(async()=>{close();if(selectedDashboardDate===income.date)selectedDashboardDate=updated.date;await renderExpensesScreen();}).catch(e=>{if(error)error.textContent=e instanceof Error?e.message:"Не удалось сохранить доход";});
+      } else if (type === "mileage" && mileageItem) {
+        const kilometers = Number(String(data.get("kilometers") ?? "").replace(",", "."));
+        if (!Number.isFinite(kilometers) || kilometers <= 0) throw new Error("Пробег должен быть больше нуля.");
+        void updateMileageRecord({ date: date as DateKey, kilometers }, mileageItem.date).then(async()=>{close();await renderExpensesScreen();}).catch(e=>{if(error)error.textContent=e instanceof Error?e.message:"Не удалось сохранить пробег";});
+      } else if (type === "payout" && payout) {
+        const updated: Payout = { ...payout, date: date as DateKey, amountMinor: moneyToMinor(String(data.get("amount") ?? "")), method: String(data.get("method") ?? "card") as Payout["method"], comment: String(data.get("comment") ?? "").trim() };
+        void updatePayoutRecord(updated).then(async()=>{close();await renderExpensesScreen();}).catch(e=>{if(error)error.textContent=e instanceof Error?e.message:"Не удалось сохранить выплату";});
+      }
+    } catch (e) {
+      if (error) error.textContent = e instanceof Error ? e.message : "Проверь введённые значения";
+    }
+  });
+}
+
 
 function shiftDate(date: Date, days: number): Date {
   const result = new Date(date.getFullYear(), date.getMonth(), date.getDate());
