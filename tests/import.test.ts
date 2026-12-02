@@ -16,6 +16,17 @@ describe("Yandex Pro screenshot parser", () => {
     expect(makeReportFingerprint(parsed)).toContain(year + "-11-30");
   });
 
+  it("handles the exact OCR output with plural partner commission and OCR currency substitutions", () => {
+    const text = "30 ноября ‹ 7 заказов (1)\n74,06 ВУМ\n66,94 74,06\n) 27 28 29 30 1 2\nЯ Ноя Ноя Ноя Ноя Дек Дек\nКартой , 17,4 ВУМ Наличными 92,4 ВУМ№\nКомиссия сервиса * 15,54 ВУМ\nКомиссии партнёра ' -20,2 ВУМ№";
+    const parsed = parseYandexReport(text, 91);
+    const year = new Date().getFullYear();
+    expect(parsed.date).toBe(year + "-11-30");
+    expect(parsed.cardMinor).toBe(1740);
+    expect(parsed.cashMinor).toBe(9240);
+    expect(parsed.serviceCommissionMinor).toBe(1554);
+    expect(parsed.parkCommissionMinor).toBe(2020);
+  });
+
   it("does not swap amounts when card and cash labels share one line", () => {
     const parsed = parseYandexReport("Картой · 17,4 BYN Наличными · 92,4 BYN", 80);
     expect(parsed.cardMinor).toBe(1740);
