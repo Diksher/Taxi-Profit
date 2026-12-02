@@ -1,4 +1,4 @@
-# Publish the latest Taxi Profit app to GitHub Pages.
+# Build, test, and publish Taxi Profit to GitHub Pages.
 name: Deploy Taxi Profit to GitHub Pages
 
 on:
