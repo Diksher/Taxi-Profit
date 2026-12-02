@@ -191,6 +191,22 @@ export async function addDailyIncome(record: DailyIncome): Promise<void> {
   await transactionDone(tx);
 }
 
+export async function addImportRecord(record: ImportRecord): Promise<void> {
+  const db = await openDatabase();
+  const tx = db.transaction("imports", "readwrite");
+  const store = tx.objectStore("imports");
+  const [sameHash, sameFingerprint] = await Promise.all([
+    requestResult(store.index("sha256").get(record.sha256)),
+    requestResult(store.index("fingerprint").get(record.fingerprint)),
+  ]);
+  if (sameHash || sameFingerprint) {
+    tx.abort();
+    throw new Error("Этот скриншот или такой же дневной отчёт уже импортирован");
+  }
+  store.add(record);
+  await transactionDone(tx);
+}
+
 export async function saveMileage(record: Mileage): Promise<void> {
   if (!Number.isFinite(record.kilometers) || record.kilometers < 0) {
     throw new Error("Пробег должен быть неотрицательным числом");
