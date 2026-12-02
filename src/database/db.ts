@@ -249,8 +249,8 @@ export async function addImportRecord(record: ImportRecord): Promise<void> {
 }
 
 export async function saveMileage(record: Mileage): Promise<void> {
-  if (!Number.isFinite(record.kilometers) || record.kilometers < 0) {
-    throw new Error("Пробег должен быть неотрицательным числом");
+  if (!Number.isFinite(record.kilometers) || record.kilometers <= 0) {
+    throw new Error("Пробег за рабочий день должен быть больше нуля");
   }
   await putRecord("mileage", record);
 }
