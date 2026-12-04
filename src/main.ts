@@ -93,7 +93,7 @@ async function renderDashboard(): Promise<void> {
       <div class="section-heading"><h2>Показатели за день</h2><span class="muted">BYN</span></div>
       <div class="metrics-grid">
         <article><span>Начисленный доход</span><strong>${formatBYN(summary.incomeMinor)}</strong></article>
-        <article><span>Расходы с арендой</span><strong>${formatBYN(summary.expensesMinor)}</strong></article>
+        <article><span>Расходы</span><strong>${formatBYN(summary.expensesMinor)}</strong></article>
         <article><span>Пробег · обязательно</span><strong>${summary.kilometers.toLocaleString("ru-RU")} км</strong></article>
         <article><span>Прибыль на 1 км</span><strong>${summary.profitPerKm===null?"—":formatBYN(Math.round(summary.profitPerKm*100))}</strong></article>
       </div>
