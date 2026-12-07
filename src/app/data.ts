@@ -151,7 +151,7 @@ export async function getLastImportedReportDate(): Promise<string | null> {
   const imports = await getAll<ImportRecord>("imports");
   const latest = imports
     .filter((item) => item.status === "confirmed" && /^\d{4}-\d{2}-\d{2}$/.test(item.date))
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+    .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))[0];
   return latest?.date ?? null;
 }
 

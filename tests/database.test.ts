@@ -1,5 +1,6 @@
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
+import { getLastImportedReportDate } from "../src/app/data";
 import {
   addDailyIncome,
   addImportRecord,
@@ -101,4 +102,18 @@ describe("IndexedDB repository", () => {
     const records = await getAll<{ id: string }>("expenses");
     expect(records.map((record) => record.id)).toEqual(["restored"]);
   });
+  it("chooses the latest report date, not the most recently imported screenshot", async () => {
+    await addImportRecord({
+      id: "older-report-imported-later", date: "2026-12-03", source: "yandex_pro",
+      sha256: "hash-old", fingerprint: "fingerprint-old", status: "confirmed",
+      createdAt: "2026-12-06T09:00:00.000Z",
+    });
+    await addImportRecord({
+      id: "newer-report-imported-earlier", date: "2026-12-05", source: "yandex_pro",
+      sha256: "hash-new", fingerprint: "fingerprint-new", status: "confirmed",
+      createdAt: "2026-12-05T09:00:00.000Z",
+    });
+    expect(await getLastImportedReportDate()).toBe("2026-12-05");
+  });
+
 });
